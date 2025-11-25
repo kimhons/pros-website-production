@@ -272,3 +272,14 @@
 - [ ] Test employer registration and job posting workflow
 - [ ] Test application management from employer side
 - [ ] Add employer-specific navigation menu
+
+## Sample Job Postings
+- [x] Create 5 realistic job postings for radiation oncology positions
+  - [x] Medical Physicist - Therapeutic (Washington, DC)
+  - [x] Medical Physicist - Diagnostic (Bethesda, MD)
+  - [x] Senior Medical Dosimetrist (San Antonio, TX)
+  - [x] Radiation Therapist - Multiple Positions (Norfolk, VA)
+  - [x] Clinical Coordinator (San Diego, CA)
+- [x] Include detailed descriptions, requirements, benefits, and salary ranges
+- [x] Insert job postings into database
+- [x] Verify job postings in database (5 jobs created successfully)

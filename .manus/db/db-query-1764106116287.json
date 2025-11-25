@@ -1,0 +1,50 @@
+{
+  "query": "SELECT id, title, department, location, salaryRange, isActive FROM jobs ORDER BY id DESC LIMIT 5",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway02.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 345pWMaQPV1VyKp.5c2d3a564afb --database H7NKxTnRHVSBYRhL64LnAp --execute SELECT id, title, department, location, salaryRange, isActive FROM jobs ORDER BY id DESC LIMIT 5",
+  "rows": [
+    {
+      "id": "5",
+      "title": "Clinical Coordinator - Radiation Oncology",
+      "department": "Clinical Operations",
+      "location": "San Diego, CA",
+      "salaryRange": "$85,000 - $110,000",
+      "isActive": "1"
+    },
+    {
+      "id": "4",
+      "title": "Medical Physicist - Diagnostic Imaging",
+      "department": "Medical Physics",
+      "location": "Bethesda, MD",
+      "salaryRange": "$135,000 - $170,000",
+      "isActive": "1"
+    },
+    {
+      "id": "3",
+      "title": "Radiation Therapist - Multiple Positions",
+      "department": "Radiation Therapy",
+      "location": "Norfolk, VA",
+      "salaryRange": "$68,000 - $88,000",
+      "isActive": "1"
+    },
+    {
+      "id": "2",
+      "title": "Senior Medical Dosimetrist",
+      "department": "Medical Physics",
+      "location": "San Antonio, TX",
+      "salaryRange": "$95,000 - $125,000",
+      "isActive": "1"
+    },
+    {
+      "id": "1",
+      "title": "Medical Physicist - Therapeutic",
+      "department": "Medical Physics",
+      "location": "Washington, DC",
+      "salaryRange": "$145,000 - $185,000",
+      "isActive": "1"
+    }
+  ],
+  "messages": [],
+  "stdout": "id\ttitle\tdepartment\tlocation\tsalaryRange\tisActive\n5\tClinical Coordinator - Radiation Oncology\tClinical Operations\tSan Diego, CA\t$85,000 - $110,000\t1\n4\tMedical Physicist - Diagnostic Imaging\tMedical Physics\tBethesda, MD\t$135,000 - $170,000\t1\n3\tRadiation Therapist - Multiple Positions\tRadiation Therapy\tNorfolk, VA\t$68,000 - $88,000\t1\n2\tSenior Medical Dosimetrist\tMedical Physics\tSan Antonio, TX\t$95,000 - $125,000\t1\n1\tMedical Physicist - Therapeutic\tMedical Physics\tWashington, DC\t$145,000 - $185,000\t1\n",
+  "stderr": "",
+  "execution_time_ms": 57
+}
