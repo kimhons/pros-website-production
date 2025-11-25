@@ -67,9 +67,13 @@ export default function JobDetail() {
   }, [user]);
 
   const submitApplication = trpc.applications.submit.useMutation({
-    onSuccess: () => {
+    onSuccess: (data) => {
       setSubmitted(true);
       toast.success("Application submitted successfully!");
+      // Redirect to success page with application info
+      if (data.applicationId) {
+        setLocation(`/application/success?applicationId=${data.applicationId}&jobId=${jobId}`);
+      }
     },
     onError: (error) => {
       toast.error(`Failed to submit application: ${error.message}`);

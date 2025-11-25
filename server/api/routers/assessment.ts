@@ -174,7 +174,7 @@ export const assessmentRouter = router({
         status: "in_progress"
       });
 
-      const assessmentId = Number((result as any).insertId);
+      const assessmentId = Number((result as any)[0].insertId);
 
       const newAssessment = await db
         .select()

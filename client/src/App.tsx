@@ -33,6 +33,9 @@ import EmployerProfile from "./pages/employer/CompanyProfile";
 import EmployerJobs from "./pages/employer/Jobs";
 import EmployerPostJob from "./pages/employer/PostJob";
 import EmployerDashboard from "./pages/employer/Dashboard";
+import Assessment from "./pages/Assessment";
+import AssessmentComplete from "./pages/AssessmentComplete";
+import ApplicationSuccess from "./pages/ApplicationSuccess";
 
 function Router() {
   // make sure to consider if you need authentication for certain routes
@@ -69,6 +72,9 @@ function Router() {
       <Route path={"/blog"} component={Blog} />
       <Route path={"/blog/:slug"} component={BlogPost} />
       <Route path={"/contact"} component={Contact} />
+      <Route path={"/application/success"} component={ApplicationSuccess} />
+      <Route path={"/assessment/:assessmentId"} component={Assessment} />
+      <Route path={"/assessment/complete"} component={AssessmentComplete} />
       <Route path={"/404"} component={NotFound} />
       {/* Final fallback route */}
       <Route component={NotFound} />

@@ -156,7 +156,8 @@ export async function createApplication(application: InsertApplication) {
   if (!db) throw new Error("Database not available");
   
   const result = await db.insert(applications).values(application);
-  return result;
+  const applicationId = Number((result as any)[0].insertId);
+  return { applicationId };
 }
 
 export async function getApplicationsByJobId(jobId: number) {

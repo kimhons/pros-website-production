@@ -153,7 +153,7 @@ export const appRouter = router({
         }
 
         // Create application record
-        await db.createApplication({
+        const { applicationId } = await db.createApplication({
           jobId: input.jobId,
           firstName: input.firstName,
           lastName: input.lastName,
@@ -176,13 +176,13 @@ export const appRouter = router({
         for (const admin of adminUsers) {
           await notifyNewApplication(
             admin.id,
-            input.jobId, // Using jobId as relatedId since we don't have the application ID
+            applicationId,
             `${input.firstName} ${input.lastName}`,
             job?.title || 'Unknown Position'
           );
         }
 
-        return { success: true };
+        return { success: true, applicationId };
       }),
 
     // Admin: Get all applications
