@@ -111,23 +111,32 @@ export const appRouter = router({
           data: z.string(), // base64 encoded
           type: z.string(),
         }),
+        resumeUrl: z.string().optional(), // Optional: use existing resume URL from profile
         coverLetter: z.string().optional(),
         yearsExperience: z.number().optional(),
         currentClearance: z.string().optional(),
         certifications: z.string().optional(),
       }))
       .mutation(async ({ input }) => {
-        // Upload resume to S3
-        const resumeBuffer = Buffer.from(input.resumeFile.data, 'base64');
-        const timestamp = Date.now();
-        const sanitizedName = input.resumeFile.name.replace(/[^a-zA-Z0-9.-]/g, '_');
-        const fileKey = `resumes/${input.jobId}/${timestamp}-${sanitizedName}`;
+        // Use profile resume URL if provided, otherwise upload new resume
+        let resumeUrl: string;
         
-        const { url: resumeUrl } = await storagePut(
-          fileKey,
-          resumeBuffer,
-          input.resumeFile.type
-        );
+        if (input.resumeUrl) {
+          resumeUrl = input.resumeUrl;
+        } else {
+          // Upload resume to S3
+          const resumeBuffer = Buffer.from(input.resumeFile.data, 'base64');
+          const timestamp = Date.now();
+          const sanitizedName = input.resumeFile.name.replace(/[^a-zA-Z0-9.-]/g, '_');
+          const fileKey = `resumes/${input.jobId}/${timestamp}-${sanitizedName}`;
+          
+          const result = await storagePut(
+            fileKey,
+            resumeBuffer,
+            input.resumeFile.type
+          );
+          resumeUrl = result.url;
+        }
 
         // Create application record
         await db.createApplication({
@@ -635,6 +644,77 @@ export const appRouter = router({
         
         // Upload to S3
         const { url } = await storagePut(fileKey, buffer, input.mimeType);
+        
+        return { url };
+      }),
+  }),
+
+  profile: router({
+    // Protected: Update user profile
+    update: protectedProcedure
+      .input(z.object({
+        name: z.string().optional(),
+        email: z.string().email().optional(),
+        organization: z.string().optional(),
+        jobTitle: z.string().optional(),
+        credentials: z.string().optional(),
+        specialty: z.string().optional(),
+        yearsExperience: z.number().optional(),
+        bio: z.string().optional(),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        await db.updateUser(ctx.user.id, input);
+        return { success: true };
+      }),
+
+    // Protected: Upload resume
+    uploadResume: protectedProcedure
+      .input(z.object({
+        fileName: z.string(),
+        fileData: z.string(), // base64 encoded
+        fileType: z.string(),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        // Convert base64 to buffer
+        const buffer = Buffer.from(input.fileData, 'base64');
+        
+        // Generate unique filename
+        const timestamp = Date.now();
+        const randomStr = Math.random().toString(36).substring(7);
+        const ext = input.fileName.split('.').pop() || 'pdf';
+        const fileKey = `resumes/${ctx.user.id}-${timestamp}-${randomStr}.${ext}`;
+        
+        // Upload to S3
+        const { url } = await storagePut(fileKey, buffer, input.fileType);
+        
+        // Update user record
+        await db.updateUser(ctx.user.id, { resumeUrl: url });
+        
+        return { url };
+      }),
+
+    // Protected: Upload profile photo
+    uploadPhoto: protectedProcedure
+      .input(z.object({
+        fileName: z.string(),
+        fileData: z.string(), // base64 encoded
+        fileType: z.string(),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        // Convert base64 to buffer
+        const buffer = Buffer.from(input.fileData, 'base64');
+        
+        // Generate unique filename
+        const timestamp = Date.now();
+        const randomStr = Math.random().toString(36).substring(7);
+        const ext = input.fileName.split('.').pop() || 'jpg';
+        const fileKey = `profile-photos/${ctx.user.id}-${timestamp}-${randomStr}.${ext}`;
+        
+        // Upload to S3
+        const { url } = await storagePut(fileKey, buffer, input.fileType);
+        
+        // Update user record
+        await db.updateUser(ctx.user.id, { profilePhotoUrl: url });
         
         return { url };
       }),

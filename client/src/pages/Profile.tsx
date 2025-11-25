@@ -1,0 +1,475 @@
+import { useAuth } from "@/_core/hooks/useAuth";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { APP_TITLE, getLoginUrl } from "@/const";
+import { trpc } from "@/lib/trpc";
+import { Loader2, Upload, User, FileText, Briefcase, Award } from "lucide-react";
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
+
+export default function Profile() {
+  const { user, loading: authLoading, isAuthenticated } = useAuth();
+  const [isEditing, setIsEditing] = useState(false);
+  const [resumeFile, setResumeFile] = useState<File | null>(null);
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
+  
+  const [formData, setFormData] = useState({
+    name: "",
+    email: "",
+    organization: "",
+    jobTitle: "",
+    credentials: "",
+    specialty: "",
+    yearsExperience: 0,
+    bio: "",
+  });
+
+  // Load user data into form
+  useEffect(() => {
+    if (user) {
+      setFormData({
+        name: user.name || "",
+        email: user.email || "",
+        organization: user.organization || "",
+        jobTitle: user.jobTitle || "",
+        credentials: user.credentials || "",
+        specialty: user.specialty || "",
+        yearsExperience: user.yearsExperience || 0,
+        bio: user.bio || "",
+      });
+    }
+  }, [user]);
+
+  const updateProfileMutation = trpc.profile.update.useMutation({
+    onSuccess: () => {
+      toast.success("Profile updated successfully");
+      setIsEditing(false);
+      // Refetch user data
+      window.location.reload();
+    },
+    onError: (error) => {
+      toast.error(`Failed to update profile: ${error.message}`);
+    },
+  });
+
+  const uploadResumeMutation = trpc.profile.uploadResume.useMutation({
+    onSuccess: () => {
+      toast.success("Resume uploaded successfully");
+      setResumeFile(null);
+      window.location.reload();
+    },
+    onError: (error) => {
+      toast.error(`Failed to upload resume: ${error.message}`);
+    },
+  });
+
+  const uploadPhotoMutation = trpc.profile.uploadPhoto.useMutation({
+    onSuccess: () => {
+      toast.success("Profile photo updated successfully");
+      setPhotoFile(null);
+      window.location.reload();
+    },
+    onError: (error) => {
+      toast.error(`Failed to upload photo: ${error.message}`);
+    },
+  });
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    updateProfileMutation.mutate(formData);
+  };
+
+  const handleResumeUpload = async () => {
+    if (!resumeFile) return;
+
+    // Validate file size (5MB limit)
+    if (resumeFile.size > 5 * 1024 * 1024) {
+      toast.error("Resume file size must be less than 5MB");
+      return;
+    }
+
+    // Validate file type
+    const allowedTypes = ["application/pdf", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"];
+    if (!allowedTypes.includes(resumeFile.type)) {
+      toast.error("Resume must be PDF or Word document");
+      return;
+    }
+
+    // Convert to base64
+    const reader = new FileReader();
+    reader.onload = () => {
+      const base64 = reader.result as string;
+      uploadResumeMutation.mutate({
+        fileName: resumeFile.name,
+        fileData: base64.split(',')[1], // Remove data:mime;base64, prefix
+        fileType: resumeFile.type,
+      });
+    };
+    reader.readAsDataURL(resumeFile);
+  };
+
+  const handlePhotoUpload = async () => {
+    if (!photoFile) return;
+
+    // Validate file size (2MB limit)
+    if (photoFile.size > 2 * 1024 * 1024) {
+      toast.error("Photo file size must be less than 2MB");
+      return;
+    }
+
+    // Validate file type
+    const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
+    if (!allowedTypes.includes(photoFile.type)) {
+      toast.error("Photo must be JPEG, PNG, or WebP");
+      return;
+    }
+
+    // Convert to base64
+    const reader = new FileReader();
+    reader.onload = () => {
+      const base64 = reader.result as string;
+      uploadPhotoMutation.mutate({
+        fileName: photoFile.name,
+        fileData: base64.split(',')[1],
+        fileType: photoFile.type,
+      });
+    };
+    reader.readAsDataURL(photoFile);
+  };
+
+  const calculateProfileCompletion = () => {
+    if (!user) return 0;
+    const fields = [
+      user.name,
+      user.email,
+      user.organization,
+      user.jobTitle,
+      user.credentials,
+      user.specialty,
+      user.yearsExperience,
+      user.bio,
+      user.resumeUrl,
+      user.profilePhotoUrl,
+    ];
+    const completed = fields.filter(field => field !== null && field !== undefined && field !== "").length;
+    return Math.round((completed / fields.length) * 100);
+  };
+
+  if (authLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin" />
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-50">
+        <Card className="w-full max-w-md">
+          <CardHeader>
+            <CardTitle>Login Required</CardTitle>
+            <CardDescription>Please log in to view your profile</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button asChild className="w-full">
+              <a href={getLoginUrl()}>Log In</a>
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  const profileCompletion = calculateProfileCompletion();
+
+  return (
+    <div className="min-h-screen bg-gray-50 py-12">
+      <div className="container max-w-4xl">
+        <div className="mb-8">
+          <h1 className="text-3xl font-bold">My Profile</h1>
+          <p className="text-gray-600 mt-2">Manage your professional information and resume</p>
+        </div>
+
+        {/* Profile Completion */}
+        <Card className="mb-6">
+          <CardHeader>
+            <CardTitle className="text-lg">Profile Completion</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="flex items-center gap-4">
+              <div className="flex-1">
+                <div className="w-full bg-gray-200 rounded-full h-3">
+                  <div
+                    className="bg-blue-600 h-3 rounded-full transition-all"
+                    style={{ width: `${profileCompletion}%` }}
+                  />
+                </div>
+              </div>
+              <span className="text-2xl font-bold text-blue-600">{profileCompletion}%</span>
+            </div>
+            {profileCompletion < 100 && (
+              <p className="text-sm text-gray-600 mt-2">
+                Complete your profile to increase your chances of being noticed by employers
+              </p>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Profile Photo */}
+        <Card className="mb-6">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <User className="h-5 w-5" />
+              Profile Photo
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="flex items-center gap-6">
+              <div className="h-24 w-24 rounded-full bg-gray-200 flex items-center justify-center overflow-hidden">
+                {user?.profilePhotoUrl ? (
+                  <img src={user?.profilePhotoUrl} alt="Profile" className="h-full w-full object-cover" />
+                ) : (
+                  <User className="h-12 w-12 text-gray-400" />
+                )}
+              </div>
+              <div className="flex-1">
+                <Input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={(e) => setPhotoFile(e.target.files?.[0] || null)}
+                  className="mb-2"
+                />
+                <Button
+                  onClick={handlePhotoUpload}
+                  disabled={!photoFile || uploadPhotoMutation.isPending}
+                  size="sm"
+                >
+                  {uploadPhotoMutation.isPending ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      Uploading...
+                    </>
+                  ) : (
+                    <>
+                      <Upload className="mr-2 h-4 w-4" />
+                      Upload Photo
+                    </>
+                  )}
+                </Button>
+                <p className="text-xs text-gray-500 mt-1">JPEG, PNG, or WebP. Max 2MB.</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Resume */}
+        <Card className="mb-6">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <FileText className="h-5 w-5" />
+              Resume
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {user?.resumeUrl ? (
+              <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg mb-4">
+                <div className="flex items-center gap-3">
+                  <FileText className="h-8 w-8 text-blue-600" />
+                  <div>
+                    <p className="font-medium">Current Resume</p>
+                    <p className="text-sm text-gray-600">Uploaded on {new Date(user?.updatedAt || Date.now()).toLocaleDateString()}</p>
+                  </div>
+                </div>
+                <Button variant="outline" asChild>
+                  <a href={user?.resumeUrl || "#"} target="_blank" rel="noopener noreferrer">
+                    View
+                  </a>
+                </Button>
+              </div>
+            ) : (
+              <p className="text-gray-600 mb-4">No resume uploaded yet</p>
+            )}
+            <Input
+              type="file"
+              accept=".pdf,.doc,.docx"
+              onChange={(e) => setResumeFile(e.target.files?.[0] || null)}
+              className="mb-2"
+            />
+            <Button
+              onClick={handleResumeUpload}
+              disabled={!resumeFile || uploadResumeMutation.isPending}
+            >
+              {uploadResumeMutation.isPending ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Uploading...
+                </>
+              ) : (
+                <>
+                  <Upload className="mr-2 h-4 w-4" />
+                  Upload Resume
+                </>
+              )}
+            </Button>
+            <p className="text-xs text-gray-500 mt-1">PDF or Word document. Max 5MB.</p>
+          </CardContent>
+        </Card>
+
+        {/* Professional Information */}
+        <Card>
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <CardTitle className="flex items-center gap-2">
+                <Briefcase className="h-5 w-5" />
+                Professional Information
+              </CardTitle>
+              {!isEditing && (
+                <Button variant="outline" onClick={() => setIsEditing(true)}>
+                  Edit Profile
+                </Button>
+              )}
+            </div>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <Label htmlFor="name">Full Name *</Label>
+                  <Input
+                    id="name"
+                    value={formData.name}
+                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                    disabled={!isEditing}
+                    required
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="email">Email *</Label>
+                  <Input
+                    id="email"
+                    type="email"
+                    value={formData.email}
+                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                    disabled={!isEditing}
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <Label htmlFor="organization">Organization</Label>
+                  <Input
+                    id="organization"
+                    value={formData.organization}
+                    onChange={(e) => setFormData({ ...formData, organization: e.target.value })}
+                    disabled={!isEditing}
+                    placeholder="e.g., Johns Hopkins Hospital"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="jobTitle">Job Title</Label>
+                  <Input
+                    id="jobTitle"
+                    value={formData.jobTitle}
+                    onChange={(e) => setFormData({ ...formData, jobTitle: e.target.value })}
+                    disabled={!isEditing}
+                    placeholder="e.g., Medical Physicist"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <Label htmlFor="credentials">Credentials</Label>
+                  <Input
+                    id="credentials"
+                    value={formData.credentials}
+                    onChange={(e) => setFormData({ ...formData, credentials: e.target.value })}
+                    disabled={!isEditing}
+                    placeholder="e.g., ABR, DABR, MS"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="specialty">Specialty</Label>
+                  <Input
+                    id="specialty"
+                    value={formData.specialty}
+                    onChange={(e) => setFormData({ ...formData, specialty: e.target.value })}
+                    disabled={!isEditing}
+                    placeholder="e.g., Medical Physics"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <Label htmlFor="yearsExperience">Years of Experience</Label>
+                <Input
+                  id="yearsExperience"
+                  type="number"
+                  min="0"
+                  value={formData.yearsExperience}
+                  onChange={(e) => setFormData({ ...formData, yearsExperience: parseInt(e.target.value) || 0 })}
+                  disabled={!isEditing}
+                />
+              </div>
+
+              <div>
+                <Label htmlFor="bio">Professional Bio</Label>
+                <Textarea
+                  id="bio"
+                  value={formData.bio}
+                  onChange={(e) => setFormData({ ...formData, bio: e.target.value })}
+                  disabled={!isEditing}
+                  rows={4}
+                  placeholder="Brief summary of your professional background and expertise..."
+                />
+              </div>
+
+              {isEditing && (
+                <div className="flex gap-2">
+                  <Button type="submit" disabled={updateProfileMutation.isPending}>
+                    {updateProfileMutation.isPending ? (
+                      <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        Saving...
+                      </>
+                    ) : (
+                      "Save Changes"
+                    )}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => {
+                      setIsEditing(false);
+                      // Reset form to user data
+                      if (user) {
+                        setFormData({
+                          name: user.name || "",
+                          email: user.email || "",
+                          organization: user.organization || "",
+                          jobTitle: user.jobTitle || "",
+                          credentials: user.credentials || "",
+                          specialty: user.specialty || "",
+                          yearsExperience: user.yearsExperience || 0,
+                          bio: user.bio || "",
+                        });
+                      }
+                    }}
+                  >
+                    Cancel
+                  </Button>
+                </div>
+              )}
+            </form>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}

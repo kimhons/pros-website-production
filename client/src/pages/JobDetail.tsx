@@ -17,9 +17,10 @@ import {
   Calendar
 } from "lucide-react";
 import { Link, useParams, useLocation } from "wouter";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { trpc } from "@/lib/trpc";
 import { toast } from "sonner";
+import { useAuth } from "@/_core/hooks/useAuth";
 
 export default function JobDetail() {
   const params = useParams();
@@ -39,8 +40,31 @@ export default function JobDetail() {
 
   const [resumeFile, setResumeFile] = useState<File | null>(null);
   const [submitted, setSubmitted] = useState(false);
+  const [useProfileResume, setUseProfileResume] = useState(false);
 
+  const { user } = useAuth();
   const { data: job, isLoading, error } = trpc.jobs.getById.useQuery({ id: jobId });
+
+  // Auto-fill form from user profile
+  useEffect(() => {
+    if (user) {
+      const nameParts = user.name?.split(' ') || [];
+      setFormData({
+        firstName: nameParts[0] || "",
+        lastName: nameParts.slice(1).join(' ') || "",
+        email: user.email || "",
+        phone: "",
+        coverLetter: "",
+        yearsExperience: user.yearsExperience?.toString() || "",
+        currentClearance: "",
+        certifications: user.credentials || "",
+      });
+      // If user has a resume, offer to use it
+      if (user.resumeUrl) {
+        setUseProfileResume(true);
+      }
+    }
+  }, [user]);
 
   const submitApplication = trpc.applications.submit.useMutation({
     onSuccess: () => {
@@ -60,16 +84,13 @@ export default function JobDetail() {
       return;
     }
 
-    if (!resumeFile) {
+    if (!resumeFile && !useProfileResume) {
       toast.error("Please upload your resume");
       return;
     }
 
-    // Convert file to base64
-    const reader = new FileReader();
-    reader.onload = async () => {
-      const base64 = (reader.result as string).split(',')[1];
-      
+    // If using profile resume, submit directly
+    if (useProfileResume && user?.resumeUrl) {
       submitApplication.mutate({
         jobId,
         firstName: formData.firstName,
@@ -77,17 +98,44 @@ export default function JobDetail() {
         email: formData.email,
         phone: formData.phone,
         resumeFile: {
-          name: resumeFile.name,
-          data: base64,
-          type: resumeFile.type,
+          name: "resume.pdf",
+          data: "", // Will use resumeUrl from profile
+          type: "application/pdf",
         },
+        resumeUrl: user.resumeUrl, // Pass profile resume URL
         coverLetter: formData.coverLetter || undefined,
         yearsExperience: formData.yearsExperience ? parseInt(formData.yearsExperience) : undefined,
         currentClearance: formData.currentClearance || undefined,
         certifications: formData.certifications || undefined,
       });
-    };
-    reader.readAsDataURL(resumeFile);
+      return;
+    }
+
+    // Convert file to base64
+    if (resumeFile) {
+      const reader = new FileReader();
+      reader.onload = async () => {
+        const base64 = (reader.result as string).split(',')[1];
+        
+        submitApplication.mutate({
+          jobId,
+          firstName: formData.firstName,
+          lastName: formData.lastName,
+          email: formData.email,
+          phone: formData.phone,
+          resumeFile: {
+            name: resumeFile.name,
+            data: base64,
+            type: resumeFile.type,
+          },
+          coverLetter: formData.coverLetter || undefined,
+          yearsExperience: formData.yearsExperience ? parseInt(formData.yearsExperience) : undefined,
+          currentClearance: formData.currentClearance || undefined,
+          certifications: formData.certifications || undefined,
+        });
+      };
+      reader.readAsDataURL(resumeFile);
+    }
   };
 
   const handleChange = (field: string, value: string) => {
@@ -383,22 +431,52 @@ export default function JobDetail() {
 
                       <div>
                         <Label htmlFor="resume">Resume * (PDF or Word, max 5MB)</Label>
-                        <div className="mt-2">
-                          <label htmlFor="resume" className="flex items-center justify-center w-full px-4 py-3 border-2 border-dashed border-border rounded-lg cursor-pointer hover:border-primary transition-colors">
-                            <Upload className="h-5 w-5 text-muted-foreground mr-2" />
-                            <span className="text-sm text-muted-foreground">
-                              {resumeFile ? resumeFile.name : "Click to upload resume"}
-                            </span>
-                          </label>
-                          <input
-                            id="resume"
-                            type="file"
-                            className="hidden"
-                            accept=".pdf,.doc,.docx"
-                            onChange={handleFileChange}
-                            required
-                          />
-                        </div>
+                        {user?.resumeUrl && useProfileResume && !resumeFile ? (
+                          <div className="mt-2">
+                            <div className="flex items-center justify-between p-3 bg-blue-50 border border-blue-200 rounded-lg">
+                              <div className="flex items-center gap-2">
+                                <FileText className="h-5 w-5 text-blue-600" />
+                                <span className="text-sm font-medium text-blue-900">Using resume from profile</span>
+                              </div>
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setUseProfileResume(false)}
+                              >
+                                Upload Different
+                              </Button>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="mt-2">
+                            <label htmlFor="resume" className="flex items-center justify-center w-full px-4 py-3 border-2 border-dashed border-border rounded-lg cursor-pointer hover:border-primary transition-colors">
+                              <Upload className="h-5 w-5 text-muted-foreground mr-2" />
+                              <span className="text-sm text-muted-foreground">
+                                {resumeFile ? resumeFile.name : "Click to upload resume"}
+                              </span>
+                            </label>
+                            <input
+                              id="resume"
+                              type="file"
+                              className="hidden"
+                              accept=".pdf,.doc,.docx"
+                              onChange={handleFileChange}
+                              required={!useProfileResume}
+                            />
+                            {user?.resumeUrl && (
+                              <Button
+                                type="button"
+                                variant="link"
+                                size="sm"
+                                className="mt-1 text-xs"
+                                onClick={() => setUseProfileResume(true)}
+                              >
+                                Use resume from profile
+                              </Button>
+                            )}
+                          </div>
+                        )}
                       </div>
 
                       <div>

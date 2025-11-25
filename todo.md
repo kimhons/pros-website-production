@@ -234,3 +234,18 @@
 - [ ] Import project to Vercel from GitHub
 - [ ] Configure environment variables in Vercel
 - [ ] Deploy and verify
+
+## User Profile Management System
+- [x] Extend user schema with resume URL and profile photo
+- [x] Create profile management page (/profile)
+- [x] Build profile edit form with all professional fields
+- [x] Implement resume upload to S3
+- [x] Add profile photo upload
+- [x] Create profile completion indicator
+- [x] Integrate profile data with job application form (auto-fill)
+- [x] Add one-click apply with saved resume
+- [x] Create tRPC procedures for profile operations (update, uploadResume, uploadPhoto)
+- [x] Update applications.submit to support profile resume URL
+- [ ] Build application history page
+- [ ] Test profile creation and editing with real user
+- [ ] Test resume upload and job application with profile resume

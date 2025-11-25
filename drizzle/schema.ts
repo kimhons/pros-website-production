@@ -23,6 +23,10 @@ export const users = mysqlTable("users", {
   credentials: varchar("credentials", { length: 200 }), // e.g., "ABR, DABR, MS"
   specialty: varchar("specialty", { length: 100 }), // e.g., "Medical Physics", "Radiation Therapy"
   yearsExperience: int("yearsExperience"),
+  // Profile assets
+  resumeUrl: varchar("resumeUrl", { length: 500 }), // S3 URL to uploaded resume
+  profilePhotoUrl: varchar("profilePhotoUrl", { length: 500 }), // S3 URL to profile photo
+  bio: text("bio"), // Professional bio/summary
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
   lastSignedIn: timestamp("lastSignedIn").defaultNow().notNull(),

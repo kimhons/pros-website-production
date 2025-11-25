@@ -27,6 +27,7 @@ import AdminBlogManagement from "./pages/admin/BlogManagement";
 import AdminBlogEditor from "./pages/admin/BlogEditor";
 import Blog from "./pages/Blog";
 import BlogPost from "./pages/BlogPost";
+import Profile from "./pages/Profile";
 
 function Router() {
   // make sure to consider if you need authentication for certain routes
@@ -45,6 +46,7 @@ function Router() {
       <Route path={"/tools/resources"} component={ResourceAggregator} />
       <Route path={"/careers"} component={Careers} />
       <Route path={"/careers/:id"} component={JobDetail} />
+      <Route path={"/profile"} component={Profile} />
       <Route path={"/admin"} component={AdminDashboard} />
       <Route path={"/admin/jobs"} component={AdminJobs} />
       <Route path={"/admin/applications"} component={AdminApplications} />
