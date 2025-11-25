@@ -230,6 +230,7 @@
 ## GitHub & Vercel Deployment
 - [x] Commit all changes to GitHub
 - [x] Push to main branch (https://github.com/kimhons/PROS)
-- [ ] Deploy to Vercel
+- [x] Create Vercel deployment guide (VERCEL_DEPLOYMENT.md)
+- [ ] Import project to Vercel from GitHub
 - [ ] Configure environment variables in Vercel
-- [ ] Verify deployment
+- [ ] Deploy and verify
