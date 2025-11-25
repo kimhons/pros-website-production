@@ -1,4 +1,4 @@
-import { int, mysqlEnum, mysqlTable, text, timestamp, varchar } from "drizzle-orm/mysql-core";
+import { decimal, int, mysqlEnum, mysqlTable, text, timestamp, varchar } from "drizzle-orm/mysql-core";
 
 /**
  * Core user table backing auth flow.
@@ -311,3 +311,56 @@ export const notifications = mysqlTable("notifications", {
 
 export type Notification = typeof notifications.$inferSelect;
 export type InsertNotification = typeof notifications.$inferInsert;
+
+/**
+ * Personality/behavioral assessments for job applicants
+ */
+export const assessments = mysqlTable("assessments", {
+  id: int("id").autoincrement().primaryKey(),
+  applicationId: int("applicationId").notNull(), // Link to job application
+  userId: int("userId").notNull(), // Candidate who took the assessment
+  jobId: int("jobId").notNull(), // Job they're applying for
+  status: mysqlEnum("status", ["in_progress", "completed"]).default("in_progress").notNull(),
+  // Dimension scores (1-5 scale)
+  clinicalPrecision: decimal("clinicalPrecision", { precision: 3, scale: 2 }),
+  safetyCulture: decimal("safetyCulture", { precision: 3, scale: 2 }),
+  teamwork: decimal("teamwork", { precision: 3, scale: 2 }),
+  stressManagement: decimal("stressManagement", { precision: 3, scale: 2 }),
+  ethicalDecisionMaking: decimal("ethicalDecisionMaking", { precision: 3, scale: 2 }),
+  continuousLearning: decimal("continuousLearning", { precision: 3, scale: 2 }),
+  leadership: decimal("leadership", { precision: 3, scale: 2 }),
+  technicalProblemSolving: decimal("technicalProblemSolving", { precision: 3, scale: 2 }),
+  culturalSensitivity: decimal("culturalSensitivity", { precision: 3, scale: 2 }),
+  organizationalCommitment: decimal("organizationalCommitment", { precision: 3, scale: 2 }),
+  // Overall metrics
+  overallScore: decimal("overallScore", { precision: 3, scale: 2 }), // Weighted average
+  compatibilityScore: decimal("compatibilityScore", { precision: 5, scale: 2 }), // Compatibility with job role (0-100%)
+  // Timing
+  startedAt: timestamp("startedAt").defaultNow().notNull(),
+  completedAt: timestamp("completedAt"),
+  timeSpentMinutes: int("timeSpentMinutes"), // Total time spent on assessment
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type Assessment = typeof assessments.$inferSelect;
+export type InsertAssessment = typeof assessments.$inferInsert;
+
+/**
+ * Individual assessment responses for detailed analysis
+ */
+export const assessmentResponses = mysqlTable("assessmentResponses", {
+  id: int("id").autoincrement().primaryKey(),
+  assessmentId: int("assessmentId").notNull(),
+  questionNumber: int("questionNumber").notNull(), // 1-50
+  dimension: varchar("dimension", { length: 100 }).notNull(), // e.g., "Clinical Precision"
+  questionText: text("questionText").notNull(), // Store full question for historical record
+  selectedOption: varchar("selectedOption", { length: 1 }).notNull(), // A, B, C, D, or E
+  optionText: text("optionText").notNull(), // Store selected option text
+  score: decimal("score", { precision: 3, scale: 2 }).notNull(), // 1-5 based on scoring algorithm
+  timeSpentSeconds: int("timeSpentSeconds"), // Time spent on this question
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type AssessmentResponse = typeof assessmentResponses.$inferSelect;
+export type InsertAssessmentResponse = typeof assessmentResponses.$inferInsert;

@@ -1,0 +1,486 @@
+import { z } from "zod";
+import { protectedProcedure, router } from "../../_core/trpc";
+import { getDb } from "../../db";
+import { assessments, assessmentResponses } from "../../../drizzle/schema";
+import { eq, and, desc } from "drizzle-orm";
+import { 
+  assessmentQuestions, 
+  idealProfiles, 
+  dimensionWeights,
+  redFlagThresholds,
+  type AssessmentDimension 
+} from "../../../shared/assessmentQuestions";
+
+/**
+ * Map dimension names to database column names
+ */
+const dimensionToColumnMap: Record<AssessmentDimension, string> = {
+  "Clinical Precision": "clinicalPrecision",
+  "Safety Culture": "safetyCulture",
+  "Teamwork": "teamwork",
+  "Stress Management": "stressManagement",
+  "Ethical Decision-Making": "ethicalDecisionMaking",
+  "Continuous Learning": "continuousLearning",
+  "Leadership": "leadership",
+  "Technical Problem-Solving": "technicalProblemSolving",
+  "Cultural Sensitivity": "culturalSensitivity",
+  "Organizational Commitment": "organizationalCommitment"
+};
+
+/**
+ * Calculate dimension scores from responses
+ */
+function calculateDimensionScores(responses: Array<{ questionNumber: number; selectedOption: string }>) {
+  const dimensionScores: Record<AssessmentDimension, number[]> = {
+    "Clinical Precision": [],
+    "Safety Culture": [],
+    "Teamwork": [],
+    "Stress Management": [],
+    "Ethical Decision-Making": [],
+    "Continuous Learning": [],
+    "Leadership": [],
+    "Technical Problem-Solving": [],
+    "Cultural Sensitivity": [],
+    "Organizational Commitment": []
+  };
+
+  // Group scores by dimension
+  responses.forEach(response => {
+    const question = assessmentQuestions.find(q => q.number === response.questionNumber);
+    if (!question) return;
+
+    const option = question.options.find(opt => opt.letter === response.selectedOption);
+    if (!option) return;
+
+    dimensionScores[question.dimension].push(option.score);
+  });
+
+  // Calculate average for each dimension
+  const averages: Record<string, number> = {};
+  Object.entries(dimensionScores).forEach(([dimension, scores]) => {
+    if (scores.length > 0) {
+      averages[dimension] = scores.reduce((sum, score) => sum + score, 0) / scores.length;
+    } else {
+      averages[dimension] = 0;
+    }
+  });
+
+  return averages;
+}
+
+/**
+ * Calculate overall score using weighted average
+ */
+function calculateOverallScore(dimensionScores: Record<string, number>): number {
+  let weightedSum = 0;
+  let totalWeight = 0;
+
+  Object.entries(dimensionScores).forEach(([dimension, score]) => {
+    const weight = dimensionWeights[dimension as AssessmentDimension] || 0;
+    weightedSum += score * weight;
+    totalWeight += weight;
+  });
+
+  return totalWeight > 0 ? weightedSum / totalWeight : 0;
+}
+
+/**
+ * Calculate compatibility score for a specific role
+ */
+function calculateCompatibilityScore(
+  dimensionScores: Record<string, number>,
+  roleTitle: string
+): number {
+  // Determine which ideal profile to use
+  let idealProfile = idealProfiles["Default"];
+  
+  if (roleTitle.toLowerCase().includes("physicist")) {
+    idealProfile = idealProfiles["Medical Physicist"];
+  } else if (roleTitle.toLowerCase().includes("dosimetrist")) {
+    idealProfile = idealProfiles["Dosimetrist"];
+  } else if (roleTitle.toLowerCase().includes("therapist")) {
+    idealProfile = idealProfiles["Radiation Therapist"];
+  } else if (roleTitle.toLowerCase().includes("coordinator") || roleTitle.toLowerCase().includes("manager")) {
+    idealProfile = idealProfiles["Clinical Coordinator"];
+  }
+
+  // Calculate weighted distance from ideal profile
+  let totalDistance = 0;
+  let totalWeight = 0;
+
+  Object.entries(dimensionScores).forEach(([dimension, score]) => {
+    const idealScore = idealProfile[dimension as AssessmentDimension] || 4.0;
+    const weight = dimensionWeights[dimension as AssessmentDimension] || 0;
+    const distance = Math.abs(score - idealScore);
+    
+    totalDistance += distance * weight;
+    totalWeight += weight;
+  });
+
+  const avgDistance = totalWeight > 0 ? totalDistance / totalWeight : 0;
+  
+  // Convert distance to compatibility percentage (0-100)
+  // Distance of 0 = 100%, distance of 4 (max) = 0%
+  const compatibility = Math.max(0, 100 - (avgDistance / 4) * 100);
+  
+  return Math.round(compatibility * 10) / 10; // Round to 1 decimal
+}
+
+/**
+ * Identify red flags (dimensions below threshold)
+ */
+function identifyRedFlags(dimensionScores: Record<string, number>): string[] {
+  const redFlags: string[] = [];
+
+  Object.entries(dimensionScores).forEach(([dimension, score]) => {
+    const threshold = redFlagThresholds[dimension as AssessmentDimension] || 3.0;
+    if (score < threshold) {
+      redFlags.push(dimension);
+    }
+  });
+
+  return redFlags;
+}
+
+export const assessmentRouter = router({
+  /**
+   * Start a new assessment for an application
+   */
+  startAssessment: protectedProcedure
+    .input(z.object({
+      applicationId: z.number(),
+      jobId: z.number()
+    }))
+    .mutation(async ({ input, ctx }) => {
+      const db = await getDb();
+      if (!db) throw new Error("Database not available");
+
+      // Check if assessment already exists
+      const existing = await db
+        .select()
+        .from(assessments)
+        .where(eq(assessments.applicationId, input.applicationId))
+        .limit(1);
+
+      if (existing.length > 0) {
+        return existing[0];
+      }
+
+      // Create new assessment
+      const result = await db.insert(assessments).values({
+        applicationId: input.applicationId,
+        userId: ctx.user.id,
+        jobId: input.jobId,
+        status: "in_progress"
+      });
+
+      const assessmentId = Number((result as any).insertId);
+
+      const newAssessment = await db
+        .select()
+        .from(assessments)
+        .where(eq(assessments.id, assessmentId))
+        .limit(1);
+
+      return newAssessment[0];
+    }),
+
+  /**
+   * Save a response to a specific question
+   */
+  saveResponse: protectedProcedure
+    .input(z.object({
+      assessmentId: z.number(),
+      questionNumber: z.number(),
+      selectedOption: z.string()
+    }))
+    .mutation(async ({ input }) => {
+      const db = await getDb();
+      if (!db) throw new Error("Database not available");
+
+      // Check if response already exists
+      const existing = await db
+        .select()
+        .from(assessmentResponses)
+        .where(
+          and(
+            eq(assessmentResponses.assessmentId, input.assessmentId),
+            eq(assessmentResponses.questionNumber, input.questionNumber)
+          )
+        )
+        .limit(1);
+
+      if (existing.length > 0) {
+        // Update existing response
+        await db
+          .update(assessmentResponses)
+          .set({
+            selectedOption: input.selectedOption
+          })
+          .where(eq(assessmentResponses.id, existing[0].id));
+      } else {
+        // Insert new response - need to get question details
+        const question = assessmentQuestions.find(q => q.number === input.questionNumber);
+        if (!question) {
+          throw new Error("Question not found");
+        }
+        
+        const option = question.options.find(opt => opt.letter === input.selectedOption);
+        if (!option) {
+          throw new Error("Invalid option");
+        }
+
+        await db.insert(assessmentResponses).values({
+          assessmentId: input.assessmentId,
+          questionNumber: input.questionNumber,
+          dimension: question.dimension,
+          questionText: `${question.scenario} ${question.question}`,
+          selectedOption: input.selectedOption,
+          optionText: option.text,
+          score: String(option.score)
+        });
+      }
+
+      return { success: true };
+    }),
+
+  /**
+   * Get assessment with all responses
+   */
+  getAssessment: protectedProcedure
+    .input(z.object({
+      assessmentId: z.number()
+    }))
+    .query(async ({ input }) => {
+      const db = await getDb();
+      if (!db) throw new Error("Database not available");
+
+      const assessment = await db
+        .select()
+        .from(assessments)
+        .where(eq(assessments.id, input.assessmentId))
+        .limit(1);
+
+      if (assessment.length === 0) {
+        throw new Error("Assessment not found");
+      }
+
+      const responses = await db
+        .select()
+        .from(assessmentResponses)
+        .where(eq(assessmentResponses.assessmentId, input.assessmentId))
+        .orderBy(assessmentResponses.questionNumber);
+
+      return {
+        assessment: assessment[0],
+        responses
+      };
+    }),
+
+  /**
+   * Get assessment by application ID
+   */
+  getByApplicationId: protectedProcedure
+    .input(z.object({
+      applicationId: z.number()
+    }))
+    .query(async ({ input }) => {
+      const db = await getDb();
+      if (!db) throw new Error("Database not available");
+
+      const assessment = await db
+        .select()
+        .from(assessments)
+        .where(eq(assessments.applicationId, input.applicationId))
+        .limit(1);
+
+      if (assessment.length === 0) {
+        return null;
+      }
+
+      const responses = await db
+        .select()
+        .from(assessmentResponses)
+        .where(eq(assessmentResponses.assessmentId, assessment[0].id))
+        .orderBy(assessmentResponses.questionNumber);
+
+      return {
+        assessment: assessment[0],
+        responses
+      };
+    }),
+
+  /**
+   * Complete assessment and calculate final scores
+   */
+  completeAssessment: protectedProcedure
+    .input(z.object({
+      assessmentId: z.number()
+    }))
+    .mutation(async ({ input }) => {
+      const db = await getDb();
+      if (!db) throw new Error("Database not available");
+
+      // Get assessment and all responses
+      const assessment = await db
+        .select()
+        .from(assessments)
+        .where(eq(assessments.id, input.assessmentId))
+        .limit(1);
+
+      if (assessment.length === 0) {
+        throw new Error("Assessment not found");
+      }
+
+      const responses = await db
+        .select()
+        .from(assessmentResponses)
+        .where(eq(assessmentResponses.assessmentId, input.assessmentId));
+
+      // Verify all questions are answered
+      if (responses.length < 50) {
+        throw new Error(`Only ${responses.length} of 50 questions answered`);
+      }
+
+      // Calculate scores
+      const dimensionScores = calculateDimensionScores(responses);
+      const overallScore = calculateOverallScore(dimensionScores);
+      
+      // Get job title for compatibility calculation
+      const jobId = assessment[0].jobId;
+      const jobResult = await db
+        .select()
+        .from(await import("../../../drizzle/schema").then(m => m.jobs))
+        .where(eq((await import("../../../drizzle/schema").then(m => m.jobs)).id, jobId))
+        .limit(1);
+      const jobTitle = jobResult.length > 0 ? jobResult[0].title : "Default";
+      
+      const compatibilityScore = calculateCompatibilityScore(dimensionScores, jobTitle);
+      const redFlags = identifyRedFlags(dimensionScores);
+
+      // Calculate time spent
+      const startedAt = assessment[0].startedAt;
+      const completedAt = new Date();
+      const timeSpentMinutes = Math.round((completedAt.getTime() - startedAt.getTime()) / 60000);
+
+      // Build update object with individual dimension columns
+      const updateData: any = {
+        status: "completed" as const,
+        overallScore: String(Math.round(overallScore * 100) / 100),
+        compatibilityScore: String(compatibilityScore),
+        completedAt,
+        timeSpentMinutes,
+        updatedAt: new Date()
+      };
+
+      // Add individual dimension scores
+      Object.entries(dimensionScores).forEach(([dimension, score]) => {
+        const columnName = dimensionToColumnMap[dimension as AssessmentDimension];
+        if (columnName) {
+          updateData[columnName] = String(Math.round(score * 100) / 100);
+        }
+      });
+
+      // Update assessment with final scores
+      await db
+        .update(assessments)
+        .set(updateData)
+        .where(eq(assessments.id, input.assessmentId));
+
+      return {
+        dimensionScores,
+        overallScore,
+        compatibilityScore,
+        redFlags
+      };
+    }),
+
+  /**
+   * Get all completed assessments (admin only)
+   */
+  getAllCompleted: protectedProcedure
+    .query(async ({ ctx }) => {
+      const db = await getDb();
+      if (!db) throw new Error("Database not available");
+
+      // Check if user is admin
+      if (ctx.user.role !== "admin") {
+        throw new Error("Unauthorized");
+      }
+
+      const completedAssessments = await db
+        .select()
+        .from(assessments)
+        .where(eq(assessments.status, "completed"))
+        .orderBy(desc(assessments.completedAt));
+
+      return completedAssessments;
+    }),
+
+  /**
+   * Get assessment analytics for a specific dimension (admin only)
+   */
+  getDimensionAnalytics: protectedProcedure
+    .input(z.object({
+      dimension: z.string()
+    }))
+    .query(async ({ ctx, input }) => {
+      const db = await getDb();
+      if (!db) throw new Error("Database not available");
+
+      // Check if user is admin
+      if (ctx.user.role !== "admin") {
+        throw new Error("Unauthorized");
+      }
+
+      const completedAssessments = await db
+        .select()
+        .from(assessments)
+        .where(eq(assessments.status, "completed"));
+
+      const columnName = dimensionToColumnMap[input.dimension as AssessmentDimension];
+      if (!columnName) {
+        throw new Error("Invalid dimension");
+      }
+
+      const scores: number[] = [];
+      completedAssessments.forEach(assessment => {
+        const score = (assessment as any)[columnName];
+        if (score !== null && score !== undefined) {
+          scores.push(Number(score));
+        }
+      });
+
+      if (scores.length === 0) {
+        return {
+          dimension: input.dimension,
+          count: 0,
+          average: 0,
+          min: 0,
+          max: 0,
+          distribution: []
+        };
+      }
+
+      const average = scores.reduce((sum, score) => sum + score, 0) / scores.length;
+      const min = Math.min(...scores);
+      const max = Math.max(...scores);
+
+      // Create distribution buckets (1-2, 2-3, 3-4, 4-5)
+      const distribution = [
+        { range: "1-2", count: scores.filter(s => s >= 1 && s < 2).length },
+        { range: "2-3", count: scores.filter(s => s >= 2 && s < 3).length },
+        { range: "3-4", count: scores.filter(s => s >= 3 && s < 4).length },
+        { range: "4-5", count: scores.filter(s => s >= 4 && s <= 5).length }
+      ];
+
+      return {
+        dimension: input.dimension,
+        count: scores.length,
+        average: Math.round(average * 100) / 100,
+        min: Math.round(min * 100) / 100,
+        max: Math.round(max * 100) / 100,
+        distribution
+      };
+    })
+});

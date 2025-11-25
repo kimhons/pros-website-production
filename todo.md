@@ -324,3 +324,90 @@
   - [ ] Test registration workflow
   - [ ] Test job posting creation
   - [ ] Test application review
+
+## Personality/Behavioral Assessment System
+- [ ] Research assessment framework for radiation oncology professionals
+  - [ ] Review literature on personality traits in healthcare
+  - [ ] Identify key competencies for radiation oncology roles
+  - [ ] Design 10 assessment dimensions
+- [x] Create 50-question assessment
+  - [x] Write 5 questions per dimension (50 total)
+  - [x] Design nuanced MCQ with detailed clinical scenarios
+  - [x] Create scoring algorithm (1-5 scale per question)
+  - [x] Define interpretation framework (dimension scores, overall compatibility)
+- [x] Build database schema
+  - [x] Create assessments table (with dimension scores and overall metrics)
+  - [x] Create assessmentResponses table (individual question responses)
+  - [x] Link to applications table via applicationId
+  - [x] Push schema changes to database
+- [x] Phase 1: Create assessment questions data structure
+  - [x] Create assessmentQuestions.ts with all 50 questions
+  - [x] Define scoring mappings for each question
+  - [x] Create role-specific ideal profiles (Physicist, Dosimetrist, Therapist, Admin)
+  - [x] Build scoring engine utility functions (ideal profiles, dimension weights, red flag thresholds)
+- [x] Phase 2: Build tRPC procedures
+  - [x] startAssessment (create assessment record)
+  - [x] saveResponse (save individual answer with full question/option details)
+  - [x] getAssessment (retrieve in-progress assessment)
+  - [x] completeAssessment (calculate scores and complete)
+  - [x] getByApplicationId (get assessment for specific application)
+  - [x] getAllCompleted (admin view of all completed assessments)
+  - [x] getDimensionAnalytics (dimension-specific statistics)
+  - [x] Register assessment router in main routers.ts
+- [ ] Phase 3: Candidate assessment interface
+  - [ ] Create /assessment/:id page
+  - [ ] Build question display component
+  - [ ] Add progress bar and navigation
+  - [ ] Implement auto-save functionality
+  - [ ] Add timer display
+  - [ ] Create completion confirmation page
+- [ ] Phase 4: Scoring and compatibility engine
+  - [ ] Calculate dimension scores from responses
+  - [ ] Calculate overall score (weighted average)
+  - [ ] Calculate compatibility score vs ideal profile
+  - [ ] Identify red flags (scores < thresholds)
+  - [ ] Identify top strengths (highest scores)
+- [ ] Phase 5: Report generation system
+  - [ ] Create report template
+  - [ ] Generate executive summary
+  - [ ] Create dimension breakdown section
+  - [ ] Add behavioral insights analysis
+  - [ ] Generate development recommendations
+  - [ ] Create interview focus areas
+- [ ] Phase 6: Admin analytics dashboard
+  - [ ] Create /admin/assessments page
+  - [ ] Build radar chart visualization (Chart.js or Recharts)
+  - [ ] Display compatibility score prominently
+  - [ ] Show detailed report sections
+  - [ ] Add comparison to ideal profile
+  - [ ] Create assessment list view
+- [ ] Phase 7: Integration with application flow
+  - [ ] Add assessment step to job application
+  - [ ] Link assessment to application record
+  - [ ] Show assessment status in admin applications view
+  - [ ] Add "View Assessment" button in admin
+- [ ] Phase 8: Testing
+  - [ ] Test complete assessment flow
+  - [ ] Validate scoring calculations
+  - [ ] Test report generation
+  - [ ] Verify admin dashboard
+  - [ ] Test edge cases (incomplete assessments, etc.)
+
+## VA/DOD Job Listings Research
+- [ ] Research current VA/DOD radiation oncology positions
+  - [ ] Search SAM.gov for government contracts
+  - [ ] Check USAJOBS.gov for federal positions
+  - [ ] Review VA Careers portal
+  - [ ] Check Defense Health Agency postings
+  - [ ] Look for DOD SkillBridge opportunities
+- [ ] Extract position details
+  - [ ] Job titles and descriptions
+  - [ ] Required qualifications and clearances
+  - [ ] Salary ranges and benefits
+  - [ ] Location and facility information
+  - [ ] Application deadlines
+- [ ] Add positions to job board
+  - [ ] Format for consistency
+  - [ ] Add government contractor tags
+  - [ ] Include clearance requirements
+  - [ ] Link to official application portals

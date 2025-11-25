@@ -71,6 +71,13 @@
       "when": 1764105241021,
       "tag": "0009_curved_sway",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "5",
+      "when": 1764108331577,
+      "tag": "0010_heavy_dreaming_celestial",
+      "breakpoints": true
     }
   ]
 }

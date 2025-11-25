@@ -9,6 +9,7 @@ import * as ai from "./_core/ai";
 import { notifyNewApplication, notifyNewContact } from "./notificationService";
 import { generateCapabilityStatementPDF } from "./capabilityStatement";
 import { TRPCError } from "@trpc/server";
+import { assessmentRouter } from "./api/routers/assessment";
 
 // Admin-only procedure
 const adminProcedure = protectedProcedure.use(({ ctx, next }) => {
@@ -962,6 +963,9 @@ export const appRouter = router({
         return await db.getApplicationsByEmployerId(company.id);
       }),
   }),
+
+  // Assessment system
+  assessment: assessmentRouter,
 });
 
 export type AppRouter = typeof appRouter;
