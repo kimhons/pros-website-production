@@ -16,7 +16,7 @@ export const users = mysqlTable("users", {
   name: text("name"),
   email: varchar("email", { length: 320 }),
   loginMethod: varchar("loginMethod", { length: 64 }),
-  role: mysqlEnum("role", ["user", "admin"]).default("user").notNull(),
+  role: mysqlEnum("role", ["user", "admin", "employer"]).default("user").notNull(),
   // Professional information for lead capture
   organization: varchar("organization", { length: 255 }),
   jobTitle: varchar("jobTitle", { length: 200 }),
@@ -36,10 +36,33 @@ export type User = typeof users.$inferSelect;
 export type InsertUser = typeof users.$inferInsert;
 
 /**
+ * Companies table for employer organizations
+ */
+export const companies = mysqlTable("companies", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(), // Owner/primary contact user ID
+  name: varchar("name", { length: 255 }).notNull(),
+  description: text("description"),
+  industry: varchar("industry", { length: 100 }),
+  website: varchar("website", { length: 255 }),
+  logoUrl: varchar("logoUrl", { length: 500 }), // S3 URL to company logo
+  address: text("address"),
+  phone: varchar("phone", { length: 20 }),
+  email: varchar("email", { length: 320 }),
+  isVerified: int("isVerified").default(0).notNull(), // 0 = pending, 1 = verified
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type Company = typeof companies.$inferSelect;
+export type InsertCompany = typeof companies.$inferInsert;
+
+/**
  * Job postings table for career opportunities
  */
 export const jobs = mysqlTable("jobs", {
   id: int("id").autoincrement().primaryKey(),
+  employerId: int("employerId"), // Foreign key to companies table (null for admin-posted jobs)
   title: varchar("title", { length: 255 }).notNull(),
   department: varchar("department", { length: 100 }).notNull(), // e.g., "Medical Physics", "Radiation Therapy"
   location: varchar("location", { length: 255 }).notNull(),

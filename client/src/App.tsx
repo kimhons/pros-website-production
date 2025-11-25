@@ -28,6 +28,11 @@ import AdminBlogEditor from "./pages/admin/BlogEditor";
 import Blog from "./pages/Blog";
 import BlogPost from "./pages/BlogPost";
 import Profile from "./pages/Profile";
+import EmployerRegister from "./pages/employer/Register";
+import EmployerProfile from "./pages/employer/CompanyProfile";
+import EmployerJobs from "./pages/employer/Jobs";
+import EmployerPostJob from "./pages/employer/PostJob";
+import EmployerDashboard from "./pages/employer/Dashboard";
 
 function Router() {
   // make sure to consider if you need authentication for certain routes
@@ -47,6 +52,12 @@ function Router() {
       <Route path={"/careers"} component={Careers} />
       <Route path={"/careers/:id"} component={JobDetail} />
       <Route path={"/profile"} component={Profile} />
+      <Route path={"/employer/dashboard"} component={EmployerDashboard} />
+      <Route path={"/employer/register"} component={EmployerRegister} />
+      <Route path={"/employer/profile"} component={EmployerProfile} />
+      <Route path={"/employer/jobs"} component={EmployerJobs} />
+      <Route path={"/employer/jobs/new"} component={EmployerPostJob} />
+      <Route path={"/employer/jobs/edit/:id"} component={EmployerPostJob} />
       <Route path={"/admin"} component={AdminDashboard} />
       <Route path={"/admin/jobs"} component={AdminJobs} />
       <Route path={"/admin/applications"} component={AdminApplications} />

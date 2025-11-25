@@ -249,3 +249,26 @@
 - [ ] Build application history page
 - [ ] Test profile creation and editing with real user
 - [ ] Test resume upload and job application with profile resume
+
+## Employer Portal
+- [x] Extend user schema with employer role
+- [x] Create companies table for employer organizations
+- [x] Link jobs table to companies (employerId foreign key)
+- [x] Push database schema changes
+- [x] Build employer registration flow (/employer/register)
+- [x] Create company profile page (/employer/profile)
+- [x] Build company profile editor with logo upload
+- [x] Add employer router with register, getCompany, updateCompany, uploadLogo procedures
+- [x] Create employer dashboard (/employer/dashboard)
+- [x] Build job posting form (/employer/jobs/new)
+- [x] Create job editing page (/employer/jobs/edit/:id)
+- [x] Build employer job listings page (/employer/jobs)
+- [x] Add job management procedures (createJob, updateJob, getJobs, getJob, toggleJobStatus, deleteJob)
+- [x] Add employer routes to App.tsx
+- [x] Add application review interface in dashboard
+- [x] Implement job analytics (active jobs, total applications, new applications, avg per job)
+- [x] Add employer verification status display
+- [x] Add getApplications procedure for employers
+- [ ] Test employer registration and job posting workflow
+- [ ] Test application management from employer side
+- [ ] Add employer-specific navigation menu

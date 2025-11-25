@@ -719,6 +719,236 @@ export const appRouter = router({
         return { url };
       }),
   }),
+
+  employer: router({
+    // Protected: Register company (employer role)
+    register: protectedProcedure
+      .input(z.object({
+        name: z.string().min(1),
+        description: z.string().optional(),
+        industry: z.string().optional(),
+        website: z.string().optional(),
+        address: z.string().optional(),
+        phone: z.string().optional(),
+        email: z.string().email(),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        // Create company
+        await db.createCompany({
+          userId: ctx.user.id,
+          name: input.name,
+          description: input.description,
+          industry: input.industry,
+          website: input.website,
+          address: input.address,
+          phone: input.phone,
+          email: input.email,
+        });
+
+        // Update user role to employer
+        await db.updateUser(ctx.user.id, { role: 'employer' });
+
+        return { success: true };
+      }),
+
+    // Protected: Get employer's company
+    getCompany: protectedProcedure
+      .query(async ({ ctx }) => {
+        return await db.getCompanyByUserId(ctx.user.id);
+      }),
+
+    // Protected: Update company profile
+    updateCompany: protectedProcedure
+      .input(z.object({
+        name: z.string().optional(),
+        description: z.string().optional(),
+        industry: z.string().optional(),
+        website: z.string().optional(),
+        address: z.string().optional(),
+        phone: z.string().optional(),
+        email: z.string().optional(),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        const company = await db.getCompanyByUserId(ctx.user.id);
+        if (!company) {
+          throw new Error("Company not found");
+        }
+        await db.updateCompany(company.id, input);
+        return { success: true };
+      }),
+
+    // Protected: Upload company logo
+    uploadLogo: protectedProcedure
+      .input(z.object({
+        fileName: z.string(),
+        fileData: z.string(), // base64 encoded
+        fileType: z.string(),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        const company = await db.getCompanyByUserId(ctx.user.id);
+        if (!company) {
+          throw new Error("Company not found");
+        }
+
+        // Convert base64 to buffer
+        const buffer = Buffer.from(input.fileData, 'base64');
+        
+        // Generate unique filename
+        const timestamp = Date.now();
+        const randomStr = Math.random().toString(36).substring(7);
+        const ext = input.fileName.split('.').pop() || 'jpg';
+        const fileKey = `company-logos/${company.id}-${timestamp}-${randomStr}.${ext}`;
+        
+        // Upload to S3
+        const { url } = await storagePut(fileKey, buffer, input.fileType);
+        
+        // Update company record
+        await db.updateCompany(company.id, { logoUrl: url });
+        
+        return { url };
+      }),
+
+    // Protected: Create job posting
+    createJob: protectedProcedure
+      .input(z.object({
+        title: z.string().min(1),
+        department: z.string().min(1),
+        location: z.string().min(1),
+        employmentType: z.enum(["full-time", "part-time", "contract", "locum-tenens"]),
+        clearanceRequired: z.enum(["none", "public-trust", "secret", "top-secret"]),
+        description: z.string().min(1),
+        requirements: z.string().min(1),
+        benefits: z.string().optional(),
+        salaryRange: z.string().optional(),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        const company = await db.getCompanyByUserId(ctx.user.id);
+        if (!company) {
+          throw new Error("Company not found");
+        }
+
+        await db.createJob({
+          employerId: company.id,
+          title: input.title,
+          department: input.department,
+          location: input.location,
+          employmentType: input.employmentType,
+          clearanceRequired: input.clearanceRequired,
+          description: input.description,
+          requirements: input.requirements,
+          benefits: input.benefits,
+          salaryRange: input.salaryRange,
+          isActive: 1,
+        });
+
+        return { success: true };
+      }),
+
+    // Protected: Update job posting
+    updateJob: protectedProcedure
+      .input(z.object({
+        jobId: z.number(),
+        title: z.string().optional(),
+        department: z.string().optional(),
+        location: z.string().optional(),
+        employmentType: z.enum(["full-time", "part-time", "contract", "locum-tenens"]).optional(),
+        clearanceRequired: z.enum(["none", "public-trust", "secret", "top-secret"]).optional(),
+        description: z.string().optional(),
+        requirements: z.string().optional(),
+        benefits: z.string().optional(),
+        salaryRange: z.string().optional(),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        const company = await db.getCompanyByUserId(ctx.user.id);
+        if (!company) {
+          throw new Error("Company not found");
+        }
+
+        // Verify job belongs to this employer
+        const job = await db.getJobById(input.jobId);
+        if (!job || job.employerId !== company.id) {
+          throw new Error("Job not found or access denied");
+        }
+
+        const { jobId, ...updates } = input;
+        await db.updateJob(jobId, updates);
+
+        return { success: true };
+      }),
+
+    // Protected: Get employer's jobs
+    getJobs: protectedProcedure
+      .query(async ({ ctx }) => {
+        const company = await db.getCompanyByUserId(ctx.user.id);
+        if (!company) {
+          return [];
+        }
+        return await db.getJobsByEmployerId(company.id);
+      }),
+
+    // Protected: Get single job
+    getJob: protectedProcedure
+      .input(z.object({ jobId: z.number() }))
+      .query(async ({ ctx, input }) => {
+        const company = await db.getCompanyByUserId(ctx.user.id);
+        if (!company) {
+          throw new Error("Company not found");
+        }
+
+        const job = await db.getJobById(input.jobId);
+        if (!job || job.employerId !== company.id) {
+          throw new Error("Job not found or access denied");
+        }
+
+        return job;
+      }),
+
+    // Protected: Toggle job active status
+    toggleJobStatus: protectedProcedure
+      .input(z.object({ jobId: z.number() }))
+      .mutation(async ({ ctx, input }) => {
+        const company = await db.getCompanyByUserId(ctx.user.id);
+        if (!company) {
+          throw new Error("Company not found");
+        }
+
+        const job = await db.getJobById(input.jobId);
+        if (!job || job.employerId !== company.id) {
+          throw new Error("Job not found or access denied");
+        }
+
+        await db.updateJob(input.jobId, { isActive: job.isActive ? 0 : 1 });
+        return { success: true };
+      }),
+
+    // Protected: Delete job
+    deleteJob: protectedProcedure
+      .input(z.object({ jobId: z.number() }))
+      .mutation(async ({ ctx, input }) => {
+        const company = await db.getCompanyByUserId(ctx.user.id);
+        if (!company) {
+          throw new Error("Company not found");
+        }
+
+        const job = await db.getJobById(input.jobId);
+        if (!job || job.employerId !== company.id) {
+          throw new Error("Job not found or access denied");
+        }
+
+        await db.deleteJob(input.jobId);
+        return { success: true };
+      }),
+
+    // Protected: Get applications for employer's jobs
+    getApplications: protectedProcedure
+      .query(async ({ ctx }) => {
+        const company = await db.getCompanyByUserId(ctx.user.id);
+        if (!company) {
+          return [];
+        }
+        return await db.getApplicationsByEmployerId(company.id);
+      }),
+  }),
 });
 
 export type AppRouter = typeof appRouter;

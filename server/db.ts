@@ -1,6 +1,6 @@
 import { eq, desc, and, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { InsertUser, users, jobs, applications, contacts, InsertJob, InsertApplication, InsertContact, protocols, protocolFavorites, InsertProtocol, InsertProtocolFavorite, blogPosts, InsertBlogPost, notifications, InsertNotification } from "../drizzle/schema";
+import { InsertUser, users, jobs, applications, contacts, InsertJob, InsertApplication, InsertContact, protocols, protocolFavorites, InsertProtocol, InsertProtocolFavorite, blogPosts, InsertBlogPost, notifications, InsertNotification, companies, InsertCompany } from "../drizzle/schema";
 import { ENV } from './_core/env';
 
 let _db: ReturnType<typeof drizzle> | null = null;
@@ -600,4 +600,68 @@ export async function getAdminUsers() {
   if (!db) return [];
   
   return await db.select().from(users).where(eq(users.role, 'admin'));
+}
+
+// Company-related queries
+export async function createCompany(company: InsertCompany) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  
+  const result = await db.insert(companies).values(company);
+  return result;
+}
+
+export async function getCompanyByUserId(userId: number) {
+  const db = await getDb();
+  if (!db) return undefined;
+  
+  const result = await db.select().from(companies).where(eq(companies.userId, userId)).limit(1);
+  return result.length > 0 ? result[0] : undefined;
+}
+
+export async function getCompanyById(companyId: number) {
+  const db = await getDb();
+  if (!db) return undefined;
+  
+  const result = await db.select().from(companies).where(eq(companies.id, companyId)).limit(1);
+  return result.length > 0 ? result[0] : undefined;
+}
+
+export async function updateCompany(companyId: number, updates: Partial<InsertCompany>) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  
+  await db.update(companies).set(updates).where(eq(companies.id, companyId));
+}
+
+export async function getJobsByEmployerId(employerId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  
+  return await db.select().from(jobs)
+    .where(eq(jobs.employerId, employerId))
+    .orderBy(desc(jobs.postedDate));
+}
+
+export async function getApplicationsByEmployerId(employerId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  
+  // Get all jobs for this employer
+  const employerJobs = await db.select().from(jobs).where(eq(jobs.employerId, employerId));
+  const jobIds = employerJobs.map(job => job.id);
+  
+  if (jobIds.length === 0) return [];
+  
+  // Get applications for these jobs
+  const result = await db.select({
+    application: applications,
+    job: jobs,
+  })
+    .from(applications)
+    .leftJoin(jobs, eq(applications.jobId, jobs.id))
+    .where(sql`${applications.jobId} IN (${sql.join(jobIds.map(id => sql`${id}`), sql`, `)})`)
+    .orderBy(desc(applications.submittedAt));
+  
+  return result;
 }
