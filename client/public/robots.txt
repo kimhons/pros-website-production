@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+
+# Disallow admin pages
+Disallow: /admin/
+Disallow: /employer/
+
+# Sitemap
+Sitemap: https://pros-staffing.com/sitemap.xml

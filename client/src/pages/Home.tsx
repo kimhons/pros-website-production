@@ -1,12 +1,19 @@
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { SEO } from "@/components/SEO";
 import { APP_LOGO } from "@/const";
 import { Building2, Brain, Shield, Users } from "lucide-react";
 import { Link } from "wouter";
 
 export default function Home() {
   return (
-    <div className="min-h-screen flex flex-col">
+    <>
+      <SEO 
+        title="PROS - Elite Radiation Oncology Staffing & AI Solutions"
+        description="Veteran-owned staffing company specializing in radiation oncology professionals and AI-powered systems for VA, DoD, and civilian healthcare facilities."
+        keywords="radiation oncology staffing, medical physicist jobs, dosimetrist jobs, radiation therapist jobs, VOSB staffing, VA healthcare staffing"
+      />
+      <div className="min-h-screen flex flex-col">
       {/* Navigation */}
       <nav className="bg-primary text-primary-foreground shadow-md">
         <div className="container mx-auto px-4 py-4">
@@ -314,5 +321,6 @@ export default function Home() {
         </div>
       </footer>
     </div>
+    </>
   );
 }

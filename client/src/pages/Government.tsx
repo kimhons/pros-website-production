@@ -1,10 +1,37 @@
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Shield, FileCheck, Award, Building2, CheckCircle2 } from "lucide-react";
+import { Shield, FileCheck, Award, Building2, CheckCircle2, Download } from "lucide-react";
 import { Link } from "wouter";
+import { trpc } from "@/lib/trpc";
+import { toast } from "sonner";
 
 export default function Government() {
+  const downloadPDF = trpc.capabilityStatement.download.useQuery(undefined, {
+    enabled: false,
+  });
+
+  const handleDownloadPDF = async () => {
+    try {
+      const result = await downloadPDF.refetch();
+      if (result.data) {
+        const { data, filename } = result.data;
+        const blob = new Blob([Uint8Array.from(atob(data), c => c.charCodeAt(0))], { type: 'application/pdf' });
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        window.URL.revokeObjectURL(url);
+        document.body.removeChild(a);
+        toast.success('Capability Statement downloaded successfully');
+      }
+    } catch (error) {
+      toast.error('Failed to download Capability Statement');
+    }
+  };
+
   return (
     <div className="min-h-screen flex flex-col bg-background">
       {/* Navigation */}
@@ -40,9 +67,19 @@ export default function Government() {
               <span className="text-sm font-semibold">Veteran-Owned Small Business</span>
             </div>
             <h1 className="text-5xl font-bold mb-4">Government Contracting</h1>
-            <p className="text-xl opacity-90">
+            <p className="text-xl opacity-90 mb-6">
               Certified, compliant, and committed to delivering excellence for VA and DoD healthcare facilities.
             </p>
+            <Button 
+              size="lg" 
+              variant="secondary" 
+              onClick={handleDownloadPDF}
+              disabled={downloadPDF.isFetching}
+              className="gap-2"
+            >
+              <Download className="h-5 w-5" />
+              {downloadPDF.isFetching ? 'Generating PDF...' : 'Download Capability Statement'}
+            </Button>
           </div>
         </div>
       </section>

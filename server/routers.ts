@@ -7,6 +7,7 @@ import * as db from "./db";
 import { storagePut } from "./storage";
 import * as ai from "./_core/ai";
 import { notifyNewApplication, notifyNewContact } from "./notificationService";
+import { generateCapabilityStatementPDF } from "./capabilityStatement";
 import { TRPCError } from "@trpc/server";
 
 // Admin-only procedure
@@ -19,6 +20,18 @@ const adminProcedure = protectedProcedure.use(({ ctx, next }) => {
 
 export const appRouter = router({
   system: systemRouter,
+  
+  // Capability Statement PDF
+  capabilityStatement: router({
+    download: publicProcedure.query(async () => {
+      const pdfBuffer = await generateCapabilityStatementPDF();
+      return {
+        data: pdfBuffer.toString('base64'),
+        filename: 'PROS_Capability_Statement.pdf',
+      };
+    }),
+  }),
+  
   auth: router({
     me: publicProcedure.query(opts => opts.ctx.user),
     logout: publicProcedure.mutation(({ ctx }) => {
