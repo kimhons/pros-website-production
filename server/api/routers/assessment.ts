@@ -1,8 +1,8 @@
 import { z } from "zod";
-import { protectedProcedure, router } from "../../_core/trpc";
+import { protectedProcedure, adminProcedure, router } from "../../_core/trpc";
 import { getDb } from "../../db";
 import { assessments, assessmentResponses, applications, users, jobs } from "../../../drizzle/schema";
-import { eq, and, desc } from "drizzle-orm";
+import { eq, and, desc, isNull, isNotNull, sql } from "drizzle-orm";
 import { 
   assessmentQuestions, 
   idealProfiles, 
@@ -594,6 +594,193 @@ export const assessmentRouter = router({
           success: false,
           assessmentId,
           message: `Failed to send email: ${emailError.message}`
+        };
+      }
+    }),
+
+  /**
+   * Get assessments needing reminders (invited but not started, no reminder sent yet)
+   */
+  getAssessmentsNeedingReminders: adminProcedure
+    .input(z.object({
+      daysSinceInvitation: z.number().min(1).default(3) // Default: 3 days
+    }))
+    .query(async ({ input }) => {
+      const db = await getDb();
+      if (!db) throw new Error("Database not available");
+
+      const cutoffDate = new Date();
+      cutoffDate.setDate(cutoffDate.getDate() - input.daysSinceInvitation);
+
+      // Find assessments that:
+      // 1. Have invitationSentAt set (invitation was sent)
+      // 2. Don't have startedAt or startedAt is null (not started)
+      // 3. Don't have reminderSentAt (reminder not sent yet)
+      // 4. invitationSentAt is older than cutoff date
+      const assessmentsNeedingReminders = await db
+        .select({
+          id: assessments.id,
+          applicationId: assessments.applicationId,
+          invitationSentAt: assessments.invitationSentAt,
+          createdAt: assessments.createdAt
+        })
+        .from(assessments)
+        .where(
+          and(
+            isNotNull(assessments.invitationSentAt),
+            isNull(assessments.completedAt),
+            isNull(assessments.reminderSentAt),
+            sql`${assessments.invitationSentAt} < ${cutoffDate}`
+          )
+        );
+
+      // Get application details for each assessment
+      const results = await Promise.all(
+        assessmentsNeedingReminders.map(async (assessment) => {
+          const application = await db
+            .select()
+            .from(applications)
+            .where(eq(applications.id, assessment.applicationId))
+            .limit(1);
+
+          if (application.length === 0) return null;
+
+          const job = await db
+            .select()
+            .from(jobs)
+            .where(eq(jobs.id, application[0].jobId))
+            .limit(1);
+
+          const daysSince = assessment.invitationSentAt
+            ? Math.floor((Date.now() - assessment.invitationSentAt.getTime()) / (1000 * 60 * 60 * 24))
+            : 0;
+
+          return {
+            assessmentId: assessment.id,
+            applicationId: assessment.applicationId,
+            candidateName: `${application[0].firstName} ${application[0].lastName}`,
+            candidateEmail: application[0].email,
+            jobTitle: job[0]?.title || 'Position',
+            invitationSentAt: assessment.invitationSentAt,
+            daysSinceInvitation: daysSince
+          };
+        })
+      );
+
+      return results.filter(r => r !== null);
+    }),
+
+  /**
+   * Send reminder email for an assessment
+   */
+  sendReminder: adminProcedure
+    .input(z.object({
+      assessmentId: z.number()
+    }))
+    .mutation(async ({ input }) => {
+      const db = await getDb();
+      if (!db) throw new Error("Database not available");
+
+      // Get assessment details
+      const assessment = await db
+        .select()
+        .from(assessments)
+        .where(eq(assessments.id, input.assessmentId))
+        .limit(1);
+
+      if (assessment.length === 0) {
+        throw new Error("Assessment not found");
+      }
+
+      if (assessment[0].completedAt) {
+        throw new Error("Assessment already completed");
+      }
+
+      if (assessment[0].reminderSentAt) {
+        throw new Error("Reminder already sent");
+      }
+
+      // Get application details
+      const application = await db
+        .select()
+        .from(applications)
+        .where(eq(applications.id, assessment[0].applicationId))
+        .limit(1);
+
+      if (application.length === 0) {
+        throw new Error("Application not found");
+      }
+
+      const candidateName = `${application[0].firstName} ${application[0].lastName}`;
+      const candidateEmail = application[0].email;
+
+      if (!candidateEmail) {
+        throw new Error("Candidate email not found");
+      }
+
+      // Get job title
+      const job = await db
+        .select()
+        .from(jobs)
+        .where(eq(jobs.id, application[0].jobId))
+        .limit(1);
+      
+      const jobTitle = job[0]?.title || 'the position';
+
+      // Calculate days since invitation
+      const daysSince = assessment[0].invitationSentAt
+        ? Math.floor((Date.now() - assessment[0].invitationSentAt.getTime()) / (1000 * 60 * 60 * 24))
+        : 3;
+
+      // Generate assessment link
+      const assessmentLink = `${process.env.VITE_FRONTEND_FORGE_API_URL || 'http://localhost:3000'}/assessment/${input.assessmentId}`;
+
+      // Send reminder email
+      const { sendEmail, generateAssessmentReminderEmail } = await import("../../_core/email");
+      
+      try {
+        const emailHtml = generateAssessmentReminderEmail({
+          candidateName,
+          jobTitle,
+          assessmentLink,
+          daysSinceInvitation: daysSince
+        });
+
+        await sendEmail({
+          to: candidateEmail,
+          subject: `Reminder: Complete Your Assessment - ${jobTitle}`,
+          html: emailHtml
+        });
+
+        // Update reminderSentAt
+        await db
+          .update(assessments)
+          .set({ reminderSentAt: new Date() })
+          .where(eq(assessments.id, input.assessmentId));
+
+        // Notify owner
+        const { notifyOwner } = await import("../../_core/notification");
+        await notifyOwner({
+          title: "Assessment Reminder Sent",
+          content: `Reminder email sent to ${candidateName} (${candidateEmail}) for Assessment #${input.assessmentId}`
+        });
+
+        return {
+          success: true,
+          message: `Reminder email sent to ${candidateEmail}`
+        };
+      } catch (emailError: any) {
+        console.error('[Assessment] Reminder email failed:', emailError);
+        
+        const { notifyOwner } = await import("../../_core/notification");
+        await notifyOwner({
+          title: "Assessment Reminder Email Failed",
+          content: `Failed to send reminder to ${candidateName} (${candidateEmail}). Error: ${emailError.message}`
+        });
+
+        return {
+          success: false,
+          message: `Failed to send reminder: ${emailError.message}`
         };
       }
     }),

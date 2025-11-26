@@ -481,3 +481,16 @@
 - [x] Add error handling for email delivery failures
 - [x] Fetch actual job title for email personalization
 - [x] Write vitest tests for email service (3 tests passing)
+
+## Phase 8: Assessment Reminder System
+- [x] Add reminderSentAt field to assessments table
+- [x] Push database schema changes (migration 0012)
+- [x] Create reminder email template with professional design
+- [x] Create backend procedure to get assessments needing reminders
+- [x] Create backend procedure to send reminder email
+- [x] Build admin reminders page showing pending reminders
+- [x] Add manual "Send Reminder" button for each assessment
+- [x] Add bulk reminder send functionality
+- [x] Add configurable days filter (default: 3 days)
+- [x] Add "View Reminders" button to assessments page
+- [x] Add route for reminders page

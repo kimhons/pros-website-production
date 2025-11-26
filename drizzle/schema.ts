@@ -340,6 +340,7 @@ export const assessments = mysqlTable("assessments", {
   completedAt: timestamp("completedAt"),
   timeSpentMinutes: int("timeSpentMinutes"), // Total time spent on assessment
   invitationSentAt: timestamp("invitationSentAt"), // When invitation email was sent
+  reminderSentAt: timestamp("reminderSentAt"), // When reminder email was sent
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 });

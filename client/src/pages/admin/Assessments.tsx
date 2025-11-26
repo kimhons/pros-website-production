@@ -193,6 +193,12 @@ export default function AdminAssessments() {
             >
               Send Invitations
             </Button>
+            <Button
+              variant="outline"
+              onClick={() => setLocation("/admin/assessments/reminders")}
+            >
+              View Reminders
+            </Button>
             {selectedIds.length > 0 && (
               <>
                 <span className="text-sm text-muted-foreground">
