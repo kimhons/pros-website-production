@@ -6,7 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { APP_TITLE, getLoginUrl } from "@/const";
 import { trpc } from "@/lib/trpc";
-import { Loader2, Upload, User, FileText, Briefcase, Award } from "lucide-react";
+import { Loader2, Upload, User, FileText, Briefcase, Award, Building2, GraduationCap, Wrench } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -76,6 +76,11 @@ export default function Profile() {
       toast.error(`Failed to upload photo: ${error.message}`);
     },
   });
+
+  // Fetch work history, skills, and education
+  const { data: workHistory = [] } = trpc.profile.getWorkHistory.useQuery();
+  const { data: skills = [] } = trpc.profile.getSkills.useQuery();
+  const { data: education = [] } = trpc.profile.getEducation.useQuery();
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -467,6 +472,127 @@ export default function Profile() {
                 </div>
               )}
             </form>
+          </CardContent>
+        </Card>
+
+        {/* Work History */}
+        <Card className="mt-6">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Building2 className="h-5 w-5" />
+              Work History
+            </CardTitle>
+            <CardDescription>
+              Your employment history extracted from your resume
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {workHistory.length === 0 ? (
+              <p className="text-gray-500 text-sm">No work history available. Upload a resume to automatically extract your employment history.</p>
+            ) : (
+              <div className="space-y-6">
+                {workHistory.map((work, index) => (
+                  <div key={work.id} className="relative pl-6 pb-6 border-l-2 border-blue-200 last:pb-0">
+                    <div className="absolute -left-2 top-0 w-4 h-4 rounded-full bg-blue-600"></div>
+                    <div className="space-y-1">
+                      <h4 className="font-semibold text-lg">{work.title}</h4>
+                      <p className="text-blue-600 font-medium">{work.company}</p>
+                      <p className="text-sm text-gray-500">
+                        {work.startDate} - {work.endDate || "Present"}
+                      </p>
+                      {work.description && (
+                        <p className="text-gray-700 mt-2">{work.description}</p>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Skills */}
+        <Card className="mt-6">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Wrench className="h-5 w-5" />
+              Professional Skills
+            </CardTitle>
+            <CardDescription>
+              Your skills and competencies extracted from your resume
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {skills.length === 0 ? (
+              <p className="text-gray-500 text-sm">No skills available. Upload a resume to automatically extract your professional skills.</p>
+            ) : (
+              <div className="space-y-4">
+                {/* Group skills by category */}
+                {Object.entries(
+                  skills.reduce((acc, skill) => {
+                    const category = skill.category || "Other";
+                    if (!acc[category]) acc[category] = [];
+                    acc[category].push(skill);
+                    return acc;
+                  }, {} as Record<string, typeof skills>)
+                ).map(([category, categorySkills]) => (
+                  <div key={category}>
+                    <h4 className="font-semibold text-sm text-gray-700 mb-2">{category}</h4>
+                    <div className="flex flex-wrap gap-2">
+                      {categorySkills.map((skill) => (
+                        <div
+                          key={skill.id}
+                          className="inline-flex items-center gap-2 px-3 py-1.5 bg-blue-50 text-blue-700 rounded-full text-sm border border-blue-200"
+                        >
+                          <span className="font-medium">{skill.skillName}</span>
+                          {skill.proficiencyLevel && (
+                            <span className="text-xs text-blue-600 bg-blue-100 px-2 py-0.5 rounded-full">
+                              {skill.proficiencyLevel}
+                            </span>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Education */}
+        <Card className="mt-6">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <GraduationCap className="h-5 w-5" />
+              Education
+            </CardTitle>
+            <CardDescription>
+              Your educational background extracted from your resume
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {education.length === 0 ? (
+              <p className="text-gray-500 text-sm">No education history available. Upload a resume to automatically extract your educational background.</p>
+            ) : (
+              <div className="space-y-4">
+                {education.map((edu) => (
+                  <div key={edu.id} className="p-4 bg-gray-50 rounded-lg border border-gray-200">
+                    <h4 className="font-semibold text-lg">{edu.degree}</h4>
+                    <p className="text-blue-600 font-medium">{edu.institution}</p>
+                    <div className="flex items-center gap-3 mt-1 text-sm text-gray-600">
+                      {edu.field && <span>{edu.field}</span>}
+                      {edu.graduationYear && (
+                        <>
+                          {edu.field && <span>•</span>}
+                          <span>Graduated {edu.graduationYear}</span>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </CardContent>
         </Card>
       </div>

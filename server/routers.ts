@@ -5,7 +5,7 @@ import { publicProcedure, protectedProcedure, router } from "./_core/trpc";
 import { z } from "zod";
 import * as db from "./db";
 import { storagePut } from "./storage";
-import { applications, jobs, users } from "../drizzle/schema";
+import { applications, jobs, users, workHistory, skills, education } from "../drizzle/schema";
 import { eq, and } from "drizzle-orm";
 import { invokeLLM } from "./_core/llm";
 import * as ai from "./_core/ai";
@@ -928,7 +928,7 @@ export const appRouter = router({
                 content: [
                   {
                     type: "text",
-                    text: "Please analyze this resume and extract the following information: full name, email, phone, job title, organization/current employer, years of experience, credentials/certifications, specialty/field, and a brief professional bio. Return the data in JSON format."
+                    text: "Please analyze this resume and extract comprehensive information including: 1) Basic info (full name, email, phone, job title, organization, years of experience, credentials, specialty, bio), 2) Complete work history with company names, job titles, start/end dates, and descriptions, 3) All professional skills with categories and proficiency levels, 4) Education history with institutions, degrees, fields, and graduation years. Return the data in structured JSON format."
                   },
                   {
                     type: "file_url",
@@ -957,6 +957,51 @@ export const appRouter = router({
                     credentials: { type: "string", description: "Professional credentials and certifications" },
                     specialty: { type: "string", description: "Professional specialty or field" },
                     bio: { type: "string", description: "Brief professional summary" },
+                    workHistory: {
+                      type: "array",
+                      description: "Complete employment history",
+                      items: {
+                        type: "object",
+                        properties: {
+                          company: { type: "string" },
+                          title: { type: "string" },
+                          startDate: { type: "string" },
+                          endDate: { type: "string" },
+                          description: { type: "string" }
+                        },
+                        required: ["company", "title"],
+                        additionalProperties: false
+                      }
+                    },
+                    skills: {
+                      type: "array",
+                      description: "Professional skills and competencies",
+                      items: {
+                        type: "object",
+                        properties: {
+                          skillName: { type: "string" },
+                          category: { type: "string" },
+                          proficiencyLevel: { type: "string" }
+                        },
+                        required: ["skillName"],
+                        additionalProperties: false
+                      }
+                    },
+                    education: {
+                      type: "array",
+                      description: "Educational background",
+                      items: {
+                        type: "object",
+                        properties: {
+                          institution: { type: "string" },
+                          degree: { type: "string" },
+                          field: { type: "string" },
+                          graduationYear: { type: "string" }
+                        },
+                        required: ["institution", "degree"],
+                        additionalProperties: false
+                      }
+                    }
                   },
                   required: ["fullName"],
                   additionalProperties: false,
@@ -974,6 +1019,7 @@ export const appRouter = router({
           // Update user profile with parsed data
           const database = await db.getDb();
           if (database) {
+            // Update basic user info
             await database.update(users)
               .set({
                 jobTitle: parsedData.jobTitle || undefined,
@@ -984,6 +1030,50 @@ export const appRouter = router({
                 bio: parsedData.bio || undefined,
               })
               .where(eq(users.id, ctx.user.id));
+
+            // Delete existing work history, skills, and education for this user
+            await database.delete(workHistory).where(eq(workHistory.userId, ctx.user.id));
+            await database.delete(skills).where(eq(skills.userId, ctx.user.id));
+            await database.delete(education).where(eq(education.userId, ctx.user.id));
+
+            // Insert work history
+            if (parsedData.workHistory && parsedData.workHistory.length > 0) {
+              for (const work of parsedData.workHistory) {
+                await database.insert(workHistory).values({
+                  userId: ctx.user.id,
+                  company: work.company,
+                  title: work.title,
+                  startDate: work.startDate || null,
+                  endDate: work.endDate || null,
+                  description: work.description || null,
+                });
+              }
+            }
+
+            // Insert skills
+            if (parsedData.skills && parsedData.skills.length > 0) {
+              for (const skill of parsedData.skills) {
+                await database.insert(skills).values({
+                  userId: ctx.user.id,
+                  skillName: skill.skillName,
+                  category: skill.category || null,
+                  proficiencyLevel: skill.proficiencyLevel || null,
+                });
+              }
+            }
+
+            // Insert education
+            if (parsedData.education && parsedData.education.length > 0) {
+              for (const edu of parsedData.education) {
+                await database.insert(education).values({
+                  userId: ctx.user.id,
+                  institution: edu.institution,
+                  degree: edu.degree,
+                  field: edu.field || null,
+                  graduationYear: edu.graduationYear || null,
+                });
+              }
+            }
           }
 
           return {
@@ -1051,6 +1141,48 @@ export const appRouter = router({
       .mutation(async ({ ctx, input }) => {
         await db.updateUser(ctx.user.id, input);
         return { success: true };
+      }),
+
+    // Protected: Get work history
+    getWorkHistory: protectedProcedure
+      .query(async ({ ctx }) => {
+        const database = await db.getDb();
+        if (!database) return [];
+        
+        const history = await database
+          .select()
+          .from(workHistory)
+          .where(eq(workHistory.userId, ctx.user.id));
+        
+        return history;
+      }),
+
+    // Protected: Get skills
+    getSkills: protectedProcedure
+      .query(async ({ ctx }) => {
+        const database = await db.getDb();
+        if (!database) return [];
+        
+        const userSkills = await database
+          .select()
+          .from(skills)
+          .where(eq(skills.userId, ctx.user.id));
+        
+        return userSkills;
+      }),
+
+    // Protected: Get education
+    getEducation: protectedProcedure
+      .query(async ({ ctx }) => {
+        const database = await db.getDb();
+        if (!database) return [];
+        
+        const userEducation = await database
+          .select()
+          .from(education)
+          .where(eq(education.userId, ctx.user.id));
+        
+        return userEducation;
       }),
   }),
 

@@ -426,3 +426,52 @@ export const assessmentTemplates = mysqlTable("assessmentTemplates", {
 
 export type AssessmentTemplate = typeof assessmentTemplates.$inferSelect;
 export type InsertAssessmentTemplate = typeof assessmentTemplates.$inferInsert;
+
+/**
+ * Work History - Detailed employment history extracted from resumes
+ */
+export const workHistory = mysqlTable("workHistory", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  company: varchar("company", { length: 255 }).notNull(),
+  title: varchar("title", { length: 200 }).notNull(),
+  startDate: varchar("startDate", { length: 50 }), // Store as string (e.g., "Jan 2020" or "2020")
+  endDate: varchar("endDate", { length: 50 }), // "Present" or "Dec 2023"
+  description: text("description"), // Job responsibilities and achievements
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type WorkHistory = typeof workHistory.$inferSelect;
+export type InsertWorkHistory = typeof workHistory.$inferInsert;
+
+/**
+ * Skills - Professional skills and competencies extracted from resumes
+ */
+export const skills = mysqlTable("skills", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  skillName: varchar("skillName", { length: 200 }).notNull(),
+  category: varchar("category", { length: 100 }), // e.g., "Technical", "Clinical", "Software"
+  proficiencyLevel: varchar("proficiencyLevel", { length: 50 }), // e.g., "Expert", "Advanced", "Intermediate"
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type Skill = typeof skills.$inferSelect;
+export type InsertSkill = typeof skills.$inferInsert;
+
+/**
+ * Education - Educational background extracted from resumes
+ */
+export const education = mysqlTable("education", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  institution: varchar("institution", { length: 255 }).notNull(),
+  degree: varchar("degree", { length: 200 }).notNull(), // e.g., "MS in Medical Physics"
+  field: varchar("field", { length: 200 }), // Field of study
+  graduationYear: varchar("graduationYear", { length: 10 }), // e.g., "2015"
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type Education = typeof education.$inferSelect;
+export type InsertEducation = typeof education.$inferInsert;

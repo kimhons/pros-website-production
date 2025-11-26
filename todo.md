@@ -982,30 +982,30 @@
   - [ ] Test filtering by rating
 
 ## Phase 30: Enhanced Resume Parsing (Work History & Skills)
-- [ ] Update resume parsing backend
-  - [ ] Extend parseResume to extract work history
-  - [ ] Extract skills and competencies
-  - [ ] Extract education details
-  - [ ] Return structured work history array
-  - [ ] Return skills array
-- [ ] Update database schema for work history
-  - [ ] Create workHistory table (userId, company, title, startDate, endDate, description)
-  - [ ] Create skills table (userId, skillName, proficiencyLevel)
-  - [ ] Push database schema changes
-- [ ] Store parsed work history and skills
-  - [ ] Save work history to database
-  - [ ] Save skills to database
-  - [ ] Link to user profile
-- [ ] Display work history and skills in profile
-  - [ ] Add work history section to profile page
-  - [ ] Show timeline of positions
-  - [ ] Add skills section with tags
-  - [ ] Show education details
-- [ ] Testing
-  - [ ] Test work history extraction
-  - [ ] Test skills extraction
-  - [ ] Test database storage
-  - [ ] Verify display in profile
+- [x] Update resume parsing backend
+  - [x] Extend parseResume to extract work history
+  - [x] Extract skills and competencies
+  - [x] Extract education details
+  - [x] Return structured work history array
+  - [x] Return skills array
+- [x] Update database schema for work history
+  - [x] Create workHistory table (userId, company, title, startDate, endDate, description)
+  - [x] Create skills table (userId, skillName, proficiencyLevel)
+  - [x] Push database schema changes
+- [x] Store parsed work history and skills
+  - [x] Save work history to database
+  - [x] Save skills to database
+  - [x] Link to user profile
+- [x] Display work history and skills in profile
+  - [x] Add work history section to profile page
+  - [x] Show timeline of positions
+  - [x] Add skills section with tags
+  - [x] Show education details
+- [x] Testing
+  - [x] Test work history extraction
+  - [x] Test skills extraction
+  - [x] Test database storage
+  - [x] Verify display in profile
 
 ## Phase 31: Bulk Resume ZIP Export
 - [ ] Install archiver library for ZIP creation
