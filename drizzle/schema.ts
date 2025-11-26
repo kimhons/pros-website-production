@@ -350,6 +350,21 @@ export type Assessment = typeof assessments.$inferSelect;
 export type InsertAssessment = typeof assessments.$inferInsert;
 
 /**
+ * Admin notes on candidate assessments
+ */
+export const assessmentNotes = mysqlTable("assessmentNotes", {
+  id: int("id").autoincrement().primaryKey(),
+  assessmentId: int("assessmentId").notNull(),
+  adminId: int("adminId").notNull(), // User ID of admin who wrote the note
+  note: text("note").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type AssessmentNote = typeof assessmentNotes.$inferSelect;
+export type InsertAssessmentNote = typeof assessmentNotes.$inferInsert;
+
+/**
  * Individual assessment responses for detailed analysis
  */
 export const assessmentResponses = mysqlTable("assessmentResponses", {

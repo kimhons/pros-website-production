@@ -508,3 +508,18 @@
 - [x] Add expiration warning to candidate assessment page (3-day warning)
 - [x] Block access to expired assessments for candidates
 - [x] Add expired assessment error page with contact instructions
+
+## Phase 10: Candidate Notes Feature
+- [x] Create assessmentNotes table in schema (assessmentId, adminId, note, createdAt, updatedAt)
+- [x] Push database schema changes (migration 0014)
+- [x] Create backend procedure to add note (addNote)
+- [x] Create backend procedure to get notes for assessment (getNotes with admin names)
+- [x] Create backend procedure to update note (updateNote with ownership check)
+- [x] Create backend procedure to delete note (deleteNote with ownership check)
+- [x] Create NotesSection component for assessment detail page
+- [x] Add note editor with textarea support
+- [x] Display note history with timestamps and admin names
+- [x] Add edit/delete buttons for note owners only
+- [x] Show "Edited" badge when note is updated
+- [x] Integrate NotesSection into AssessmentDetail page
+- [x] Write vitest tests for notes functionality (6 tests, all passing)

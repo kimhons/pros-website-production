@@ -7,12 +7,15 @@ import { Loader2, ArrowLeft, AlertTriangle, CheckCircle2, TrendingUp, Clock, Cal
 import { format } from "date-fns";
 import AssessmentRadarChart from "@/components/AssessmentRadarChart";
 import { AssessmentExpirationBadge } from "@/components/AssessmentExpirationBadge";
+import { NotesSection } from "@/components/NotesSection";
 import { toast } from "sonner";
+import { useAuth } from "@/_core/hooks/useAuth";
 
 export default function AssessmentDetail() {
   const [, params] = useRoute("/admin/assessments/:id");
   const [, setLocation] = useLocation();
   const assessmentId = params?.id ? parseInt(params.id) : 0;
+  const { user } = useAuth();
 
   const { data, isLoading, refetch } = trpc.assessment.getAssessment.useQuery({
     assessmentId
@@ -377,6 +380,14 @@ export default function AssessmentDetail() {
           </div>
         </CardContent>
       </Card>
+
+      {/* Admin Notes */}
+      {user && (
+        <NotesSection
+          assessmentId={assessmentId}
+          currentUserId={user.id}
+        />
+      )}
     </div>
   );
 }

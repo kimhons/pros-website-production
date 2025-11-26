@@ -1,7 +1,8 @@
 import { z } from "zod";
+import { TRPCError } from "@trpc/server";
 import { protectedProcedure, adminProcedure, router } from "../../_core/trpc";
 import { getDb } from "../../db";
-import { assessments, assessmentResponses, applications, users, jobs } from "../../../drizzle/schema";
+import { assessments, assessmentResponses, applications, assessmentNotes, users, jobs } from "../../../drizzle/schema";
 import { eq, and, desc, isNull, isNotNull, sql } from "drizzle-orm";
 import { 
   assessmentQuestions, 
@@ -856,7 +857,138 @@ export const assessmentRouter = router({
     }),
 
   /**
-   * Check if assessment is expired
+   * Add note to assessment
+   */
+  addNote: protectedProcedure
+    .input(z.object({
+      assessmentId: z.number(),
+      note: z.string().min(1)
+    }))
+    .mutation(async ({ input, ctx }) => {
+      const db = await getDb();
+      if (!db) throw new Error("Database not available");
+
+      // Verify user is admin
+      if (ctx.user.role !== 'admin') {
+        throw new TRPCError({ code: 'FORBIDDEN', message: 'Only admins can add notes' });
+      }
+
+      const result = await db.insert(assessmentNotes).values({
+        assessmentId: input.assessmentId,
+        adminId: ctx.user.id,
+        note: input.note
+      });
+
+      return {
+        success: true,
+        noteId: Number(result[0].insertId)
+      };
+    }),
+
+  /**
+   * Get all notes for an assessment
+   */
+  getNotes: protectedProcedure
+    .input(z.object({
+      assessmentId: z.number()
+    }))
+    .query(async ({ input, ctx }) => {
+      const db = await getDb();
+      if (!db) throw new Error("Database not available");
+
+      // Verify user is admin
+      if (ctx.user.role !== 'admin') {
+        throw new TRPCError({ code: 'FORBIDDEN', message: 'Only admins can view notes' });
+      }
+
+      const notes = await db
+        .select({
+          id: assessmentNotes.id,
+          assessmentId: assessmentNotes.assessmentId,
+          adminId: assessmentNotes.adminId,
+          adminName: users.name,
+          note: assessmentNotes.note,
+          createdAt: assessmentNotes.createdAt,
+          updatedAt: assessmentNotes.updatedAt
+        })
+        .from(assessmentNotes)
+        .leftJoin(users, eq(assessmentNotes.adminId, users.id))
+        .where(eq(assessmentNotes.assessmentId, input.assessmentId))
+        .orderBy(desc(assessmentNotes.createdAt));
+
+      return notes;
+    }),
+
+  /**
+   * Update a note
+   */
+  updateNote: protectedProcedure
+    .input(z.object({
+      noteId: z.number(),
+      note: z.string().min(1)
+    }))
+    .mutation(async ({ input, ctx }) => {
+      const db = await getDb();
+      if (!db) throw new Error("Database not available");
+
+      // Verify user is admin and owns the note
+      const existingNote = await db
+        .select()
+        .from(assessmentNotes)
+        .where(eq(assessmentNotes.id, input.noteId))
+        .limit(1);
+
+      if (existingNote.length === 0) {
+        throw new TRPCError({ code: 'NOT_FOUND', message: 'Note not found' });
+      }
+
+      if (existingNote[0].adminId !== ctx.user.id) {
+        throw new TRPCError({ code: 'FORBIDDEN', message: 'You can only edit your own notes' });
+      }
+
+      await db
+        .update(assessmentNotes)
+        .set({ note: input.note })
+        .where(eq(assessmentNotes.id, input.noteId));
+
+      return { success: true };
+    }),
+
+  /**
+   * Delete a note
+   */
+  deleteNote: protectedProcedure
+    .input(z.object({
+      noteId: z.number()
+    }))
+    .mutation(async ({ input, ctx }) => {
+      const db = await getDb();
+      if (!db) throw new Error("Database not available");
+
+      // Verify user is admin and owns the note
+      const existingNote = await db
+        .select()
+        .from(assessmentNotes)
+        .where(eq(assessmentNotes.id, input.noteId))
+        .limit(1);
+
+      if (existingNote.length === 0) {
+        throw new TRPCError({ code: 'NOT_FOUND', message: 'Note not found' });
+      }
+
+      if (existingNote[0].adminId !== ctx.user.id) {
+        throw new TRPCError({ code: 'FORBIDDEN', message: 'You can only delete your own notes' });
+      }
+
+      await db
+        .delete(assessmentNotes)
+        .where(eq(assessmentNotes.id, input.noteId));
+
+      return { success: true };
+    }),
+
+  /**
+   * Check if assessment has expired
    */
   checkExpiration: adminProcedure
     .input(z.object({
