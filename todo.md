@@ -457,3 +457,17 @@
 - [x] Highlight strongest/weakest dimensions for each candidate
 - [x] Add clear selection and return to list functionality
 - [x] Show overall recommendation summary for each candidate
+
+## Phase 6: Assessment Invitation System
+- [x] Add invitationSentAt field to assessments table
+- [x] Push database schema changes with pnpm db:push
+- [x] Create backend procedure to get applications without assessments
+- [x] Create backend procedure to send assessment invitation
+- [x] Implement email notification using notifyOwner for now
+- [x] Create /admin/assessments/invite page
+- [x] Display list of applications without assessments
+- [x] Add customizable email template editor with placeholders
+- [x] Implement single invitation send
+- [x] Add bulk invitation selection and send
+- [x] Add "Send Invitations" button to assessments page
+- [x] Fix applications table structure (no userId, use contact info directly)

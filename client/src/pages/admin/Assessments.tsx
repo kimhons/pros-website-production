@@ -181,34 +181,44 @@ export default function AdminAssessments() {
       {/* Assessment List */}
       <div className="space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-xl font-semibold">
-            Completed Assessments ({filtered.length})
-          </h2>
-          {selectedIds.length > 0 && (
-            <div className="flex items-center gap-3">
-              <span className="text-sm text-muted-foreground">
-                {selectedIds.length} selected
-              </span>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setSelectedIds([])}
-              >
-                Clear Selection
-              </Button>
-              <Button
-                variant="default"
-                size="sm"
-                disabled={selectedIds.length < 2 || selectedIds.length > 3}
-                onClick={() => {
-                  const ids = selectedIds.join(',');
-                  setLocation(`/admin/assessments/compare?ids=${ids}`);
-                }}
-              >
-                Compare Selected ({selectedIds.length})
-              </Button>
-            </div>
-          )}
+          <div>
+            <h2 className="text-xl font-semibold">
+              Completed Assessments ({filtered.length})
+            </h2>
+          </div>
+          <div className="flex items-center gap-3">
+            <Button
+              variant="outline"
+              onClick={() => setLocation("/admin/assessments/invite")}
+            >
+              Send Invitations
+            </Button>
+            {selectedIds.length > 0 && (
+              <>
+                <span className="text-sm text-muted-foreground">
+                  {selectedIds.length} selected
+                </span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setSelectedIds([])}
+                >
+                  Clear Selection
+                </Button>
+                <Button
+                  variant="default"
+                  size="sm"
+                  disabled={selectedIds.length < 2 || selectedIds.length > 3}
+                  onClick={() => {
+                    const ids = selectedIds.join(',');
+                    setLocation(`/admin/assessments/compare?ids=${ids}`);
+                  }}
+                >
+                  Compare Selected ({selectedIds.length})
+                </Button>
+              </>
+            )}
+          </div>
         </div>
 
         {filtered.length === 0 ? (

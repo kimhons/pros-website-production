@@ -39,6 +39,7 @@ import ApplicationSuccess from "./pages/ApplicationSuccess";
 import AdminAssessments from "./pages/admin/Assessments";
 import AssessmentDetail from "./pages/admin/AssessmentDetail";
 import AssessmentCompare from "./pages/admin/AssessmentCompare";
+import AssessmentInvite from "./pages/admin/AssessmentInvite";
 
 function Router() {
   // make sure to consider if you need authentication for certain routes
@@ -73,6 +74,7 @@ function Router() {
       <Route path={"/admin/blog/new"} component={AdminBlogEditor} />
       <Route path={"/admin/blog/edit/:id"} component={AdminBlogEditor} />
       <Route path={"/admin/assessments"} component={AdminAssessments} />
+      <Route path={"/admin/assessments/invite"} component={AssessmentInvite} />
       <Route path={"/admin/assessments/compare"} component={AssessmentCompare} />
       <Route path={"/admin/assessments/:id"} component={AssessmentDetail} />
       <Route path={"/blog"} component={Blog} />

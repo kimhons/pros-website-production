@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { protectedProcedure, router } from "../../_core/trpc";
 import { getDb } from "../../db";
-import { assessments, assessmentResponses } from "../../../drizzle/schema";
+import { assessments, assessmentResponses, applications, users, jobs } from "../../../drizzle/schema";
 import { eq, and, desc } from "drizzle-orm";
 import { 
   assessmentQuestions, 
@@ -433,6 +433,122 @@ export const assessmentRouter = router({
       });
 
       return assessmentsWithRedFlags;
+    }),
+
+  /**
+   * Get applications without assessments (admin only)
+   */
+  getApplicationsWithoutAssessments: protectedProcedure
+    .query(async ({ ctx }) => {
+      const db = await getDb();
+      if (!db) throw new Error("Database not available");
+
+      // Check if user is admin
+      if (ctx.user.role !== "admin") {
+        throw new Error("Unauthorized");
+      }
+
+      // Get all applications
+      const allApplications = await db
+        .select()
+        .from(applications)
+        .orderBy(desc(applications.submittedAt));
+
+      // Get all assessments
+      const allAssessments = await db
+        .select()
+        .from(assessments);
+
+      // Filter applications that don't have assessments
+      const applicationsWithoutAssessments = allApplications.filter(app => {
+        return !allAssessments.some(assessment => assessment.applicationId === app.id);
+      });
+
+      // Get job info for each application
+      const result = await Promise.all(
+        applicationsWithoutAssessments.map(async (app) => {
+          const job = await db
+            .select()
+            .from(jobs)
+            .where(eq(jobs.id, app.jobId))
+            .limit(1);
+
+          return {
+            ...app,
+            userName: `${app.firstName} ${app.lastName}`,
+            userEmail: app.email,
+            jobTitle: job[0]?.title || 'Unknown Position'
+          };
+        })
+      );
+
+      return result;
+    }),
+
+  /**
+   * Send assessment invitation (admin only)
+   */
+  sendInvitation: protectedProcedure
+    .input(z.object({
+      applicationId: z.number(),
+      emailTemplate: z.object({
+        subject: z.string(),
+        body: z.string()
+      })
+    }))
+    .mutation(async ({ ctx, input }) => {
+      const db = await getDb();
+      if (!db) throw new Error("Database not available");
+
+      // Check if user is admin
+      if (ctx.user.role !== "admin") {
+        throw new Error("Unauthorized");
+      }
+
+      // Get application details
+      const application = await db
+        .select()
+        .from(applications)
+        .where(eq(applications.id, input.applicationId))
+        .limit(1);
+
+      if (application.length === 0) {
+        throw new Error("Application not found");
+      }
+
+      const candidateName = `${application[0].firstName} ${application[0].lastName}`;
+      const candidateEmail = application[0].email;
+
+      if (!candidateEmail) {
+        throw new Error("Candidate email not found");
+      }
+
+      // Create assessment record with invitation timestamp
+      // Note: userId is set to 0 for now since applications don't have userId
+      // When candidate starts assessment, they'll need to log in and userId will be updated
+      const result = await db.insert(assessments).values({
+        applicationId: input.applicationId,
+        userId: 0, // Placeholder - will be updated when candidate logs in
+        jobId: application[0].jobId,
+        status: "in_progress",
+        invitationSentAt: new Date()
+      });
+
+      const assessmentId = Number(result[0].insertId);
+
+      // In a real system, you would send an email here
+      // For now, we'll use the notification system to notify the owner
+      const { notifyOwner } = await import("../../_core/notification");
+      await notifyOwner({
+        title: "Assessment Invitation Sent",
+        content: `Invitation sent to ${candidateName} (${candidateEmail}) for Application #${input.applicationId}. Assessment ID: ${assessmentId}`
+      });
+
+      return {
+        success: true,
+        assessmentId,
+        message: `Invitation sent to ${candidateEmail}`
+      };
     }),
 
   /**

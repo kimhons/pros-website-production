@@ -339,6 +339,7 @@ export const assessments = mysqlTable("assessments", {
   startedAt: timestamp("startedAt").defaultNow().notNull(),
   completedAt: timestamp("completedAt"),
   timeSpentMinutes: int("timeSpentMinutes"), // Total time spent on assessment
+  invitationSentAt: timestamp("invitationSentAt"), // When invitation email was sent
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 });
