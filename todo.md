@@ -494,3 +494,17 @@
 - [x] Add configurable days filter (default: 3 days)
 - [x] Add "View Reminders" button to assessments page
 - [x] Add route for reminders page
+
+## Phase 9: Assessment Expiration System
+- [x] Add expiresAt field to assessments table
+- [x] Push database schema changes (migration 0013)
+- [x] Update sendInvitation to set expiration date (14 days from invitation)
+- [x] Create backend procedure to extend assessment deadline (extendDeadline)
+- [x] Create backend procedure to check expiration status (checkExpiration)
+- [x] Update getAssessment to include expiration info (isExpired, expiresAt, daysUntilExpiration)
+- [x] Create AssessmentExpirationBadge component for visual indicators
+- [x] Add expiration badge to admin AssessmentDetail page
+- [x] Add "Extend Deadline" buttons (+7 days, +14 days) in admin interface
+- [x] Add expiration warning to candidate assessment page (3-day warning)
+- [x] Block access to expired assessments for candidates
+- [x] Add expired assessment error page with contact instructions

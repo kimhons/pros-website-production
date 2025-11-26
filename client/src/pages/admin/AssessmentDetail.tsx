@@ -3,18 +3,38 @@ import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, ArrowLeft, AlertTriangle, CheckCircle2, TrendingUp, Clock, Calendar } from "lucide-react";
+import { Loader2, ArrowLeft, AlertTriangle, CheckCircle2, TrendingUp, Clock, Calendar, Plus } from "lucide-react";
 import { format } from "date-fns";
 import AssessmentRadarChart from "@/components/AssessmentRadarChart";
+import { AssessmentExpirationBadge } from "@/components/AssessmentExpirationBadge";
+import { toast } from "sonner";
 
 export default function AssessmentDetail() {
   const [, params] = useRoute("/admin/assessments/:id");
   const [, setLocation] = useLocation();
   const assessmentId = params?.id ? parseInt(params.id) : 0;
 
-  const { data, isLoading } = trpc.assessment.getAssessment.useQuery({
+  const { data, isLoading, refetch } = trpc.assessment.getAssessment.useQuery({
     assessmentId
   });
+
+  const extendDeadlineMutation = trpc.assessment.extendDeadline.useMutation({
+    onSuccess: (result) => {
+      toast.success(result.message);
+      refetch();
+    },
+    onError: (error) => {
+      toast.error(`Failed to extend deadline: ${error.message}`);
+    }
+  });
+
+  const handleExtendDeadline = (days: number) => {
+    if (!data?.assessment) return;
+    extendDeadlineMutation.mutate({
+      assessmentId: data.assessment.id,
+      additionalDays: days
+    });
+  };
 
   if (isLoading) {
     return (
@@ -45,7 +65,7 @@ export default function AssessmentDetail() {
     );
   }
 
-  const { assessment, responses } = data;
+  const { assessment, responses, isExpired, expiresAt, daysUntilExpiration } = data;
 
   // Calculate dimension scores from assessment
   const dimensionScores: Record<string, number> = {
@@ -128,6 +148,28 @@ export default function AssessmentDetail() {
     <div className="container py-8 space-y-6">
       {/* Header */}
       <div className="flex items-center justify-between">
+        {!assessment.completedAt && expiresAt && (
+          <div className="absolute top-4 right-4 flex gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => handleExtendDeadline(7)}
+              disabled={extendDeadlineMutation.isPending}
+            >
+              <Plus className="h-4 w-4 mr-1" />
+              +7 Days
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => handleExtendDeadline(14)}
+              disabled={extendDeadlineMutation.isPending}
+            >
+              <Plus className="h-4 w-4 mr-1" />
+              +14 Days
+            </Button>
+          </div>
+        )}
         <div>
           <Button
             variant="ghost"
@@ -138,9 +180,17 @@ export default function AssessmentDetail() {
             Back to Assessments
           </Button>
           <h1 className="text-3xl font-bold text-navy">Assessment Report</h1>
-          <p className="text-muted-foreground">
-            Application #{assessment.applicationId} • Job ID: {assessment.jobId}
-          </p>
+          <div className="flex items-center gap-3">
+            <p className="text-muted-foreground">
+              Application #{assessment.applicationId} • Job ID: {assessment.jobId}
+            </p>
+            {expiresAt && (
+              <AssessmentExpirationBadge
+                expiresAt={expiresAt}
+                completedAt={assessment.completedAt}
+              />
+            )}
+          </div>
         </div>
       </div>
 

@@ -271,9 +271,19 @@ export const assessmentRouter = router({
         .where(eq(assessmentResponses.assessmentId, input.assessmentId))
         .orderBy(assessmentResponses.questionNumber);
 
+      // Check if expired
+      const now = new Date();
+      const expiresAt = assessment[0].expiresAt;
+      const isExpired = expiresAt && now > expiresAt && !assessment[0].completedAt;
+
       return {
         assessment: assessment[0],
-        responses
+        responses,
+        isExpired,
+        expiresAt,
+        daysUntilExpiration: expiresAt
+          ? Math.ceil((expiresAt.getTime() - now.getTime()) / (1000 * 60 * 60 * 24))
+          : null
       };
     }),
 
@@ -304,9 +314,19 @@ export const assessmentRouter = router({
         .where(eq(assessmentResponses.assessmentId, assessment[0].id))
         .orderBy(assessmentResponses.questionNumber);
 
+      // Check if expired
+      const now = new Date();
+      const expiresAt = assessment[0].expiresAt;
+      const isExpired = expiresAt && now > expiresAt && !assessment[0].completedAt;
+
       return {
         assessment: assessment[0],
-        responses
+        responses,
+        isExpired,
+        expiresAt,
+        daysUntilExpiration: expiresAt
+          ? Math.ceil((expiresAt.getTime() - now.getTime()) / (1000 * 60 * 60 * 24))
+          : null
       };
     }),
 
@@ -532,15 +552,20 @@ export const assessmentRouter = router({
       
       const jobTitle = job[0]?.title || 'the position';
 
-      // Create assessment record with invitation timestamp
+      // Create assessment record with invitation timestamp and expiration
       // Note: userId is set to 0 for now since applications don't have userId
       // When candidate starts assessment, they'll need to log in and userId will be updated
+      const invitationDate = new Date();
+      const expirationDate = new Date(invitationDate);
+      expirationDate.setDate(expirationDate.getDate() + 14); // Expires in 14 days
+
       const result = await db.insert(assessments).values({
+        userId: 0, // Placeholder
         applicationId: input.applicationId,
-        userId: 0, // Placeholder - will be updated when candidate logs in
         jobId: application[0].jobId,
         status: "in_progress",
-        invitationSentAt: new Date()
+        invitationSentAt: invitationDate,
+        expiresAt: expirationDate
       });
 
       const assessmentId = Number(result[0].insertId);
@@ -783,6 +808,87 @@ export const assessmentRouter = router({
           message: `Failed to send reminder: ${emailError.message}`
         };
       }
+    }),
+
+  /**
+   * Extend assessment deadline (admin only)
+   */
+  extendDeadline: adminProcedure
+    .input(z.object({
+      assessmentId: z.number(),
+      additionalDays: z.number().min(1).max(30).default(7) // Extend by 7 days default, max 30
+    }))
+    .mutation(async ({ input }) => {
+      const db = await getDb();
+      if (!db) throw new Error("Database not available");
+
+      // Get current assessment
+      const assessment = await db
+        .select()
+        .from(assessments)
+        .where(eq(assessments.id, input.assessmentId))
+        .limit(1);
+
+      if (assessment.length === 0) {
+        throw new Error("Assessment not found");
+      }
+
+      if (assessment[0].completedAt) {
+        throw new Error("Cannot extend deadline for completed assessment");
+      }
+
+      // Calculate new expiration date
+      const currentExpiration = assessment[0].expiresAt || new Date();
+      const newExpiration = new Date(currentExpiration);
+      newExpiration.setDate(newExpiration.getDate() + input.additionalDays);
+
+      // Update expiration date
+      await db
+        .update(assessments)
+        .set({ expiresAt: newExpiration })
+        .where(eq(assessments.id, input.assessmentId));
+
+      return {
+        success: true,
+        newExpiresAt: newExpiration,
+        message: `Deadline extended by ${input.additionalDays} days`
+      };
+    }),
+
+  /**
+   * Check if assessment is expired
+   */
+  checkExpiration: adminProcedure
+    .input(z.object({
+      assessmentId: z.number()
+    }))
+    .query(async ({ input }) => {
+      const db = await getDb();
+      if (!db) throw new Error("Database not available");
+
+      const assessment = await db
+        .select()
+        .from(assessments)
+        .where(eq(assessments.id, input.assessmentId))
+        .limit(1);
+
+      if (assessment.length === 0) {
+        throw new Error("Assessment not found");
+      }
+
+      const now = new Date();
+      const expiresAt = assessment[0].expiresAt;
+      const isExpired = expiresAt ? now > expiresAt : false;
+      const isCompleted = !!assessment[0].completedAt;
+
+      return {
+        isExpired: isExpired && !isCompleted,
+        expiresAt,
+        isCompleted,
+        daysUntilExpiration: expiresAt
+          ? Math.ceil((expiresAt.getTime() - now.getTime()) / (1000 * 60 * 60 * 24))
+          : null
+      };
     }),
 
   /**

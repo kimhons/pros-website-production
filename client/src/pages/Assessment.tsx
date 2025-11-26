@@ -29,6 +29,11 @@ export default function Assessment() {
     { enabled: assessmentIdNum > 0 }
   );
 
+  // Extract expiration info
+  const isExpired = assessmentData?.isExpired || false;
+  const expiresAt = assessmentData?.expiresAt;
+  const daysUntilExpiration = assessmentData?.daysUntilExpiration || 0;
+
   // Save response mutation
   const saveResponseMutation = trpc.assessment.saveResponse.useMutation();
 
@@ -192,6 +197,34 @@ export default function Assessment() {
     );
   }
 
+  // Block access if expired
+  if (isExpired) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-50">
+        <Card className="max-w-md">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-red-600">
+              <AlertCircle className="h-6 w-6" />
+              Assessment Expired
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <p className="text-muted-foreground">
+              This assessment expired on {expiresAt && new Date(expiresAt).toLocaleDateString()}.
+              You can no longer complete this assessment.
+            </p>
+            <p className="text-sm text-muted-foreground">
+              If you believe this is an error or need an extension, please contact the hiring team.
+            </p>
+            <Button onClick={() => setLocation("/")} className="w-full">
+              Return to Home
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
   const allQuestionsAnswered = Object.keys(responses).length >= totalQuestions;
 
   return (
@@ -206,6 +239,23 @@ export default function Assessment() {
             This assessment helps us understand your professional approach and compatibility with radiation oncology roles.
           </p>
         </div>
+
+        {/* Expiration Warning */}
+        {expiresAt && daysUntilExpiration <= 3 && daysUntilExpiration > 0 && (
+          <Card className="mb-6 border-2 border-orange-200 bg-orange-50">
+            <CardContent className="pt-6">
+              <div className="flex items-center gap-2 text-orange-700 mb-2">
+                <Clock className="w-5 h-5" />
+                <p className="font-semibold">
+                  Assessment expires in {daysUntilExpiration} day{daysUntilExpiration !== 1 ? 's' : ''}
+                </p>
+              </div>
+              <p className="text-sm text-orange-600">
+                Please complete this assessment by {new Date(expiresAt).toLocaleDateString()} to ensure your application is considered.
+              </p>
+            </CardContent>
+          </Card>
+        )}
 
         {/* Progress Bar */}
         <Card className="mb-6">

@@ -341,6 +341,7 @@ export const assessments = mysqlTable("assessments", {
   timeSpentMinutes: int("timeSpentMinutes"), // Total time spent on assessment
   invitationSentAt: timestamp("invitationSentAt"), // When invitation email was sent
   reminderSentAt: timestamp("reminderSentAt"), // When reminder email was sent
+  expiresAt: timestamp("expiresAt"), // When assessment expires (14 days from invitation by default)
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 });
