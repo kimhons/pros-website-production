@@ -14,6 +14,7 @@ export default function AdminAssessments() {
   const [searchTerm, setSearchTerm] = useState("");
   const [sortBy, setSortBy] = useState<"date" | "score" | "compatibility">("date");
   const [filterRedFlags, setFilterRedFlags] = useState<"all" | "yes" | "no">("all");
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
 
   const { data: assessments, isLoading } = trpc.assessment.getAllCompleted.useQuery();
 
@@ -183,6 +184,31 @@ export default function AdminAssessments() {
           <h2 className="text-xl font-semibold">
             Completed Assessments ({filtered.length})
           </h2>
+          {selectedIds.length > 0 && (
+            <div className="flex items-center gap-3">
+              <span className="text-sm text-muted-foreground">
+                {selectedIds.length} selected
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setSelectedIds([])}
+              >
+                Clear Selection
+              </Button>
+              <Button
+                variant="default"
+                size="sm"
+                disabled={selectedIds.length < 2 || selectedIds.length > 3}
+                onClick={() => {
+                  const ids = selectedIds.join(',');
+                  setLocation(`/admin/assessments/compare?ids=${ids}`);
+                }}
+              >
+                Compare Selected ({selectedIds.length})
+              </Button>
+            </div>
+          )}
         </div>
 
         {filtered.length === 0 ? (
@@ -201,13 +227,34 @@ export default function AdminAssessments() {
               return (
                 <Card 
                   key={assessment.id}
-                  className="hover:shadow-md transition-shadow cursor-pointer"
-                  onClick={() => setLocation(`/admin/assessments/${assessment.id}`)}
+                  className="hover:shadow-md transition-shadow"
                 >
                   <CardContent className="pt-6">
                     <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
+                      {/* Checkbox */}
+                      <div className="md:col-span-1 flex items-center justify-center">
+                        <input
+                          type="checkbox"
+                          checked={selectedIds.includes(assessment.id)}
+                          onChange={(e) => {
+                            e.stopPropagation();
+                            if (e.target.checked) {
+                              if (selectedIds.length < 3) {
+                                setSelectedIds([...selectedIds, assessment.id]);
+                              }
+                            } else {
+                              setSelectedIds(selectedIds.filter(id => id !== assessment.id));
+                            }
+                          }}
+                          className="w-4 h-4 cursor-pointer"
+                          disabled={!selectedIds.includes(assessment.id) && selectedIds.length >= 3}
+                        />
+                      </div>
                       {/* Application Info */}
-                      <div className="md:col-span-3">
+                      <div 
+                        className="md:col-span-2 cursor-pointer"
+                        onClick={() => setLocation(`/admin/assessments/${assessment.id}`)}
+                      >
                         <div className="font-semibold text-navy">
                           Application #{assessment.applicationId}
                         </div>
@@ -220,7 +267,10 @@ export default function AdminAssessments() {
                       </div>
 
                       {/* Scores */}
-                      <div className="md:col-span-4 grid grid-cols-2 gap-4">
+                      <div 
+                        className="md:col-span-4 grid grid-cols-2 gap-4 cursor-pointer"
+                        onClick={() => setLocation(`/admin/assessments/${assessment.id}`)}
+                      >
                         <div>
                           <div className="text-xs text-muted-foreground mb-1">Overall Score</div>
                           <div className={`text-2xl font-bold ${getScoreColor(overallScore)}`}>
@@ -237,7 +287,10 @@ export default function AdminAssessments() {
                       </div>
 
                       {/* Time */}
-                      <div className="md:col-span-2">
+                      <div 
+                        className="md:col-span-2 cursor-pointer"
+                        onClick={() => setLocation(`/admin/assessments/${assessment.id}`)}
+                      >
                         <div className="text-xs text-muted-foreground mb-1">Time Spent</div>
                         <div className="font-semibold">
                           {assessment.timeSpentMinutes} min
@@ -245,7 +298,10 @@ export default function AdminAssessments() {
                       </div>
 
                       {/* Status & Red Flags */}
-                      <div className="md:col-span-3 flex items-center justify-end gap-2">
+                      <div 
+                        className="md:col-span-3 flex items-center justify-end gap-2 cursor-pointer"
+                        onClick={() => setLocation(`/admin/assessments/${assessment.id}`)}
+                      >
                         {hasRedFlags ? (
                           <Badge variant="destructive" className="gap-1">
                             <AlertTriangle className="h-3 w-3" />

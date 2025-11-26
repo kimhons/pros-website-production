@@ -446,3 +446,14 @@
 - [x] Update getAllCompleted backend to include red flag analysis
 - [x] Write vitest tests for analytics dashboard (10 tests, all passing)
 - [x] Add navigation link to admin dashboard
+
+## Phase 5: Candidate Comparison Feature
+- [x] Add checkbox selection to assessments list
+- [x] Add "Compare Selected" button with validation (2-3 candidates)
+- [x] Create /admin/assessments/compare page
+- [x] Display side-by-side radar charts for selected candidates
+- [x] Show comparison summary cards with key metrics
+- [x] Add dimension-by-dimension score differences with progress bars
+- [x] Highlight strongest/weakest dimensions for each candidate
+- [x] Add clear selection and return to list functionality
+- [x] Show overall recommendation summary for each candidate
