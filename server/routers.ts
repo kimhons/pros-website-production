@@ -844,6 +844,88 @@ export const appRouter = router({
         const result = await sendAllWeeklyDigests();
         return result;
       }),
+
+    // Email Monitoring: Get email trends over time
+    getEmailTrends: adminProcedure
+      .input(z.object({
+        dateFilter: z.enum(['week', 'month', 'year']),
+      }))
+      .query(async ({ input }) => {
+        const database = await db.getDb();
+        if (!database) return [];
+
+        const { notificationLog } = await import('../drizzle/schema');
+        const { gte } = await import('drizzle-orm');
+
+        // Calculate date threshold
+        const now = new Date();
+        let dateThreshold: Date;
+        if (input.dateFilter === 'week') {
+          dateThreshold = new Date(now.setDate(now.getDate() - 7));
+        } else if (input.dateFilter === 'month') {
+          dateThreshold = new Date(now.setMonth(now.getMonth() - 1));
+        } else {
+          dateThreshold = new Date(now.setFullYear(now.getFullYear() - 1));
+        }
+
+        // Query logs within date range
+        const logs = await database
+          .select()
+          .from(notificationLog)
+          .where(gte(notificationLog.sentAt, dateThreshold))
+          .orderBy(notificationLog.sentAt);
+
+        // Group by date
+        const trendMap = new Map<string, { date: string; count: number; weeklyDigest: number; adminAlert: number; instantMatch: number }>();
+        
+        logs.forEach(log => {
+          const dateKey = log.sentAt.toISOString().split('T')[0]; // YYYY-MM-DD
+          if (!trendMap.has(dateKey)) {
+            trendMap.set(dateKey, {
+              date: dateKey,
+              count: 0,
+              weeklyDigest: 0,
+              adminAlert: 0,
+              instantMatch: 0,
+            });
+          }
+          const trend = trendMap.get(dateKey)!;
+          trend.count++;
+          if (log.type === 'weekly_digest') trend.weeklyDigest++;
+          if (log.type === 'admin_alert') trend.adminAlert++;
+          if (log.type === 'instant_match') trend.instantMatch++;
+        });
+
+        return Array.from(trendMap.values()).sort((a, b) => a.date.localeCompare(b.date));
+      }),
+
+    // Email Monitoring: Get hourly activity patterns
+    getEmailActivityPattern: adminProcedure
+      .query(async () => {
+        const database = await db.getDb();
+        if (!database) return [];
+
+        const { notificationLog } = await import('../drizzle/schema');
+
+        // Query all logs
+        const logs = await database.select().from(notificationLog);
+
+        // Group by hour
+        const hourMap = new Map<number, number>();
+        for (let i = 0; i < 24; i++) {
+          hourMap.set(i, 0);
+        }
+
+        logs.forEach(log => {
+          const hour = log.sentAt.getHours();
+          hourMap.set(hour, (hourMap.get(hour) || 0) + 1);
+        });
+
+        return Array.from(hourMap.entries()).map(([hour, count]) => ({
+          hour: `${hour.toString().padStart(2, '0')}:00`,
+          count,
+        }));
+      }),
   }),
 
   // AI Chat Assistant (public)

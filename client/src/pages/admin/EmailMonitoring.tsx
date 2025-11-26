@@ -2,8 +2,9 @@ import { useState } from "react";
 import { trpc } from "@/lib/trpc";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Loader2, Mail, CheckCircle, XCircle, Clock, Filter } from "lucide-react";
+import { Loader2, Mail, CheckCircle, XCircle, Clock, Filter, TrendingUp, BarChart3, PieChart } from "lucide-react";
 import { toast } from "sonner";
+import { LineChart, Line, BarChart, Bar, PieChart as RechartsPie, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from "recharts";
 
 /**
  * Email Monitoring Dashboard for Admins
@@ -12,6 +13,7 @@ import { toast } from "sonner";
 export default function EmailMonitoring() {
   const [dateFilter, setDateFilter] = useState<"all" | "today" | "week" | "month">("week");
   const [typeFilter, setTypeFilter] = useState<"all" | "weekly_digest" | "admin_alert" | "instant_match">("all");
+  const [trendFilter, setTrendFilter] = useState<"week" | "month" | "year">("month");
 
   // Fetch notification logs
   const { data: logs, isLoading: logsLoading } = trpc.admin.getNotificationLogs.useQuery({
@@ -24,6 +26,10 @@ export default function EmailMonitoring() {
     dateFilter,
   });
 
+  // Fetch chart data
+  const { data: trends } = trpc.admin.getEmailTrends.useQuery({ dateFilter: trendFilter });
+  const { data: activityPattern } = trpc.admin.getEmailActivityPattern.useQuery();
+
   const sendTestDigestMutation = trpc.admin.sendTestWeeklyDigests.useMutation({
     onSuccess: (result: { sent: number; failed: number }) => {
       toast.success(`Test digests sent: ${result.sent} successful, ${result.failed} failed`);
@@ -32,6 +38,13 @@ export default function EmailMonitoring() {
       toast.error(`Failed to send test digests: ${error.message}`);
     },
   });
+
+  // Prepare pie chart data
+  const pieData = [
+    { name: 'Weekly Digests', value: stats?.weeklyDigests || 0, color: '#3b82f6' },
+    { name: 'Admin Alerts', value: stats?.adminAlerts || 0, color: '#10b981' },
+    { name: 'Instant Matches', value: stats?.instantMatches || 0, color: '#8b5cf6' },
+  ].filter(item => item.value > 0);
 
   if (logsLoading || statsLoading) {
     return (
@@ -145,6 +158,102 @@ export default function EmailMonitoring() {
               <p className="text-xs text-gray-500 mt-1">Real-time job notifications</p>
             </div>
           </div>
+        </CardContent>
+      </Card>
+
+      {/* Performance Charts */}
+      <div className="grid gap-6 mb-8 md:grid-cols-2">
+        {/* Email Trends Over Time */}
+        <Card>
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <TrendingUp className="h-5 w-5 text-blue-600" />
+                <CardTitle>Email Delivery Trends</CardTitle>
+              </div>
+              <div className="flex gap-2">
+                {["week", "month", "year"].map((filter) => (
+                  <Button
+                    key={filter}
+                    variant={trendFilter === filter ? "default" : "outline"}
+                    size="sm"
+                    onClick={() => setTrendFilter(filter as "week" | "month" | "year")}
+                  >
+                    {filter.charAt(0).toUpperCase() + filter.slice(1)}
+                  </Button>
+                ))}
+              </div>
+            </div>
+            <CardDescription>Daily email volume over time</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ResponsiveContainer width="100%" height={300}>
+              <LineChart data={trends || []}>
+                <CartesianGrid strokeDasharray="3 3" />
+                <XAxis dataKey="date" tick={{ fontSize: 12 }} />
+                <YAxis />
+                <Tooltip />
+                <Legend />
+                <Line type="monotone" dataKey="count" stroke="#3b82f6" name="Total Emails" strokeWidth={2} />
+                <Line type="monotone" dataKey="weeklyDigest" stroke="#10b981" name="Weekly Digests" strokeWidth={2} />
+                <Line type="monotone" dataKey="adminAlert" stroke="#f59e0b" name="Admin Alerts" strokeWidth={2} />
+              </LineChart>
+            </ResponsiveContainer>
+          </CardContent>
+        </Card>
+
+        {/* Email Type Distribution */}
+        <Card>
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <PieChart className="h-5 w-5 text-purple-600" />
+              <CardTitle>Email Type Distribution</CardTitle>
+            </div>
+            <CardDescription>Breakdown by email category</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ResponsiveContainer width="100%" height={300}>
+              <RechartsPie>
+                <Pie
+                  data={pieData}
+                  cx="50%"
+                  cy="50%"
+                  labelLine={false}
+                  label={({ name, percent }) => `${name}: ${(percent * 100).toFixed(0)}%`}
+                  outerRadius={80}
+                  fill="#8884d8"
+                  dataKey="value"
+                >
+                  {pieData.map((entry, index) => (
+                    <Cell key={`cell-${index}`} fill={entry.color} />
+                  ))}
+                </Pie>
+                <Tooltip />
+              </RechartsPie>
+            </ResponsiveContainer>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Hourly Activity Pattern */}
+      <Card className="mb-8">
+        <CardHeader>
+          <div className="flex items-center gap-2">
+            <BarChart3 className="h-5 w-5 text-green-600" />
+            <CardTitle>Hourly Activity Pattern</CardTitle>
+          </div>
+          <CardDescription>Email sending activity by hour of day</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <ResponsiveContainer width="100%" height={300}>
+            <BarChart data={activityPattern || []}>
+              <CartesianGrid strokeDasharray="3 3" />
+              <XAxis dataKey="hour" tick={{ fontSize: 12 }} />
+              <YAxis />
+              <Tooltip />
+              <Bar dataKey="count" fill="#10b981" name="Emails Sent" />
+            </BarChart>
+          </ResponsiveContainer>
         </CardContent>
       </Card>
 
