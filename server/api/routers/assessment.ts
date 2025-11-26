@@ -414,7 +414,25 @@ export const assessmentRouter = router({
         .where(eq(assessments.status, "completed"))
         .orderBy(desc(assessments.completedAt));
 
-      return completedAssessments;
+      // Add red flag analysis to each assessment
+      const assessmentsWithRedFlags = completedAssessments.map(assessment => {
+        const redFlags: string[] = [];
+        
+        // Check each dimension against red flag threshold
+        Object.entries(dimensionToColumnMap).forEach(([dimension, column]) => {
+          const score = assessment[column as keyof typeof assessment];
+          if (score && Number(score) < redFlagThresholds[dimension as AssessmentDimension]) {
+            redFlags.push(dimension);
+          }
+        });
+
+        return {
+          ...assessment,
+          redFlags
+        };
+      });
+
+      return assessmentsWithRedFlags;
     }),
 
   /**

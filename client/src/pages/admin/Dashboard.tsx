@@ -9,7 +9,8 @@ import {
   TrendingUp,
   Clock,
   CheckCircle2,
-  AlertCircle
+  AlertCircle,
+  ClipboardList
 } from "lucide-react";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
@@ -141,6 +142,25 @@ export default function AdminDashboard() {
               <Link href="/admin/contacts">
                 <Button className="w-full" variant="default">
                   View Contacts
+                </Button>
+              </Link>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <ClipboardList className="h-5 w-5 text-primary" />
+                Assessment Analytics
+              </CardTitle>
+              <CardDescription>
+                Review candidate personality assessments
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Link href="/admin/assessments">
+                <Button className="w-full" variant="default">
+                  View Assessments
                 </Button>
               </Link>
             </CardContent>
