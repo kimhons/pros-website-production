@@ -596,7 +596,175 @@ export default function Profile() {
             )}
           </CardContent>
         </Card>
+
+        {/* Email Preferences */}
+        <EmailPreferencesCard />
       </div>
     </div>
+  );
+}
+
+/**
+ * Email Preferences Card Component
+ */
+function EmailPreferencesCard() {
+  const { data: prefs, isLoading } = trpc.profile.getEmailPreferences.useQuery();
+  const updatePrefsMutation = trpc.profile.updateEmailPreferences.useMutation({
+    onSuccess: () => {
+      toast.success("Email preferences updated");
+    },
+    onError: (error) => {
+      toast.error(`Failed to update preferences: ${error.message}`);
+    },
+  });
+
+  const [weeklyDigest, setWeeklyDigest] = useState(true);
+  const [instantAlerts, setInstantAlerts] = useState(true);
+  const [minMatchScore, setMinMatchScore] = useState(80);
+
+  // Update local state when data loads
+  useEffect(() => {
+    if (prefs) {
+      setWeeklyDigest(prefs.weeklyDigest === 1);
+      setInstantAlerts(prefs.instantAlerts === 1);
+      setMinMatchScore(prefs.minMatchScore || 80);
+    }
+  }, [prefs]);
+
+  const handleSave = () => {
+    updatePrefsMutation.mutate({
+      weeklyDigest: weeklyDigest ? 1 : 0,
+      instantAlerts: instantAlerts ? 1 : 0,
+      minMatchScore,
+    });
+  };
+
+  if (isLoading) {
+    return (
+      <Card className="mt-6">
+        <CardContent className="p-6">
+          <div className="flex items-center justify-center">
+            <Loader2 className="h-6 w-6 animate-spin text-gray-400" />
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  return (
+    <Card className="mt-6">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <rect width="20" height="16" x="2" y="4" rx="2"/>
+            <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>
+          </svg>
+          Email Preferences
+        </CardTitle>
+        <CardDescription>
+          Control when and how you receive job match notifications
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-6">
+        {/* Weekly Digest Toggle */}
+        <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg border border-gray-200">
+          <div className="flex-1">
+            <label htmlFor="weekly-digest" className="font-medium text-gray-900 cursor-pointer">
+              Weekly Job Digest
+            </label>
+            <p className="text-sm text-gray-600 mt-1">
+              Receive a weekly email with new high-match job opportunities
+            </p>
+          </div>
+          <button
+            id="weekly-digest"
+            type="button"
+            role="switch"
+            aria-checked={weeklyDigest}
+            onClick={() => setWeeklyDigest(!weeklyDigest)}
+            className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-blue-600 focus:ring-offset-2 ${
+              weeklyDigest ? 'bg-blue-600' : 'bg-gray-200'
+            }`}
+          >
+            <span
+              className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                weeklyDigest ? 'translate-x-5' : 'translate-x-0'
+              }`}
+            />
+          </button>
+        </div>
+
+        {/* Instant Alerts Toggle */}
+        <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg border border-gray-200">
+          <div className="flex-1">
+            <label htmlFor="instant-alerts" className="font-medium text-gray-900 cursor-pointer">
+              Instant Match Alerts
+            </label>
+            <p className="text-sm text-gray-600 mt-1">
+              Get notified immediately when a new job matches your profile
+            </p>
+          </div>
+          <button
+            id="instant-alerts"
+            type="button"
+            role="switch"
+            aria-checked={instantAlerts}
+            onClick={() => setInstantAlerts(!instantAlerts)}
+            className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-blue-600 focus:ring-offset-2 ${
+              instantAlerts ? 'bg-blue-600' : 'bg-gray-200'
+            }`}
+          >
+            <span
+              className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                instantAlerts ? 'translate-x-5' : 'translate-x-0'
+              }`}
+            />
+          </button>
+        </div>
+
+        {/* Minimum Match Score Slider */}
+        <div className="p-4 bg-gray-50 rounded-lg border border-gray-200">
+          <label htmlFor="min-match-score" className="font-medium text-gray-900">
+            Minimum Match Score: {minMatchScore}%
+          </label>
+          <p className="text-sm text-gray-600 mt-1 mb-4">
+            Only notify me about jobs with a match score of at least {minMatchScore}%
+          </p>
+          <input
+            id="min-match-score"
+            type="range"
+            min="50"
+            max="100"
+            step="5"
+            value={minMatchScore}
+            onChange={(e) => setMinMatchScore(parseInt(e.target.value))}
+            className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-blue-600"
+          />
+          <div className="flex justify-between text-xs text-gray-500 mt-2">
+            <span>50%</span>
+            <span>75%</span>
+            <span>100%</span>
+          </div>
+        </div>
+
+        {/* Save Button */}
+        <div className="flex justify-end pt-2">
+          <Button
+            onClick={handleSave}
+            disabled={updatePrefsMutation.isPending}
+            className="min-w-[120px]"
+          >
+            {updatePrefsMutation.isPending ? (
+              <>
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                Saving...
+              </>
+            ) : (
+              'Save Preferences'
+            )}
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
   );
 }

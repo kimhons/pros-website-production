@@ -162,6 +162,13 @@
       "when": 1764171786931,
       "tag": "0022_lumpy_vermin",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "5",
+      "when": 1764173673123,
+      "tag": "0023_pretty_salo",
+      "breakpoints": true
     }
   ]
 }

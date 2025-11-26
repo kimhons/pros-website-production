@@ -5,7 +5,7 @@ import { publicProcedure, protectedProcedure, router } from "./_core/trpc";
 import { z } from "zod";
 import * as db from "./db";
 import { storagePut } from "./storage";
-import { applications, jobs, users, workHistory, skills, education } from "../drizzle/schema";
+import { applications, jobs, users, workHistory, skills, education, emailPreferences } from "../drizzle/schema";
 import { eq, and } from "drizzle-orm";
 import { invokeLLM } from "./_core/llm";
 import * as ai from "./_core/ai";
@@ -1224,6 +1224,78 @@ export const appRouter = router({
           .where(eq(education.userId, ctx.user.id));
         
         return userEducation;
+      }),
+
+    // Protected: Get email preferences
+    getEmailPreferences: protectedProcedure
+      .query(async ({ ctx }) => {
+        const database = await db.getDb();
+        if (!database) {
+          return { weeklyDigest: 1, instantAlerts: 1, minMatchScore: 80 };
+        }
+        
+        const prefs = await database
+          .select()
+          .from(emailPreferences)
+          .where(eq(emailPreferences.userId, ctx.user.id))
+          .limit(1);
+        
+        if (prefs.length === 0) {
+          // Return defaults if no preferences exist
+          return { weeklyDigest: 1, instantAlerts: 1, minMatchScore: 80 };
+        }
+        
+        return prefs[0];
+      }),
+
+    // Protected: Update email preferences
+    updateEmailPreferences: protectedProcedure
+      .input(z.object({
+        weeklyDigest: z.number().min(0).max(1).optional(),
+        instantAlerts: z.number().min(0).max(1).optional(),
+        minMatchScore: z.number().min(0).max(100).optional(),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        const database = await db.getDb();
+        if (!database) {
+          throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message: 'Database not available' });
+        }
+        
+        // Check if preferences exist
+        const existing = await database
+          .select()
+          .from(emailPreferences)
+          .where(eq(emailPreferences.userId, ctx.user.id))
+          .limit(1);
+        
+        if (existing.length === 0) {
+          // Insert new preferences
+          await database.insert(emailPreferences).values({
+            userId: ctx.user.id,
+            weeklyDigest: input.weeklyDigest ?? 1,
+            instantAlerts: input.instantAlerts ?? 1,
+            minMatchScore: input.minMatchScore ?? 80,
+          });
+        } else {
+          // Update existing preferences
+          await database
+            .update(emailPreferences)
+            .set({
+              ...input,
+              updatedAt: new Date(),
+            })
+            .where(eq(emailPreferences.userId, ctx.user.id));
+        }
+        
+        return { success: true };
+      }),
+
+    // Protected: Send test weekly digest (for testing)
+    sendTestDigest: protectedProcedure
+      .mutation(async ({ ctx }) => {
+        const { sendWeeklyDigest } = await import('./emailService');
+        const sent = await sendWeeklyDigest(ctx.user.id);
+        return { success: sent };
       }),
   }),
 

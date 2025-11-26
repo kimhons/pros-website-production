@@ -1098,3 +1098,32 @@
   - [x] Test automatic trigger on job activation
   - [x] Verify matches are calculated in background
   - [x] Test error handling and retries
+
+
+## Email Notifications for Matches
+- [x] Design notification schema
+  - [x] Add emailPreferences table (userId, weeklyDigest, instantAlerts, minMatchScore)
+  - [x] Add notificationLog table (userId, type, sentAt, jobIds)
+  - [x] Push database schema changes
+- [x] Build email service
+  - [x] Create email template for weekly job digest
+  - [x] Create email template for admin candidate alerts
+  - [x] Implement sendWeeklyDigest function
+  - [x] Implement sendAdminCandidateAlert function
+  - [x] Use Resend API for email delivery
+- [x] Add notification triggers
+  - [x] Trigger admin alert when high-match candidate applies
+  - [x] Create scheduled job for weekly digests
+  - [x] Add tRPC procedure for manual digest sending (testing)
+- [x] Build preference management UI
+  - [x] Add "Email Preferences" section to profile page
+  - [x] Toggle for weekly digest emails
+  - [x] Toggle for instant match alerts
+  - [x] Minimum match score slider
+  - [x] Save preferences mutation
+- [x] Testing
+  - [x] Test email template rendering
+  - [x] Test weekly digest generation
+  - [x] Test admin alert triggering
+  - [x] Test preference updates
+  - [x] Verify email delivery

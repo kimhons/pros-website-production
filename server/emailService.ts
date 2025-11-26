@@ -259,3 +259,412 @@ function generateStatusChangeHTML(data: StatusChangeEmail): string {
 </html>
   `.trim();
 }
+
+
+/**
+ * Weekly Job Digest and Admin Alert Functions
+ */
+
+import { getDb } from './db';
+import { jobs, users, jobMatches, emailPreferences, notificationLog } from '../drizzle/schema';
+import { eq, and, gte, desc } from 'drizzle-orm';
+
+interface JobMatchData {
+  jobId: number;
+  jobTitle: string;
+  department: string;
+  location: string;
+  employmentType: string;
+  matchScore: number;
+  matchReasons: string[];
+}
+
+/**
+ * Send weekly digest email to a candidate with high-match jobs
+ */
+export async function sendWeeklyDigest(userId: number): Promise<boolean> {
+  const db = await getDb();
+  if (!db) {
+    console.error('[Email] Database not available');
+    return false;
+  }
+
+  try {
+    // Get user info
+    const userResult = await db.select().from(users).where(eq(users.id, userId)).limit(1);
+    if (userResult.length === 0) {
+      console.error(`[Email] User ${userId} not found`);
+      return false;
+    }
+    const user = userResult[0];
+
+    if (!user.email) {
+      console.error(`[Email] User ${userId} has no email address`);
+      return false;
+    }
+
+    // Get user's email preferences
+    const prefsResult = await db
+      .select()
+      .from(emailPreferences)
+      .where(eq(emailPreferences.userId, userId))
+      .limit(1);
+
+    const prefs = prefsResult.length > 0 ? prefsResult[0] : null;
+
+    // Check if weekly digest is enabled
+    if (prefs && prefs.weeklyDigest === 0) {
+      console.log(`[Email] Weekly digest disabled for user ${userId}`);
+      return false;
+    }
+
+    const minScore = prefs?.minMatchScore || 80;
+
+    // Get high-match jobs from the past week
+    const oneWeekAgo = new Date();
+    oneWeekAgo.setDate(oneWeekAgo.getDate() - 7);
+
+    const matches = await db
+      .select({
+        jobId: jobMatches.jobId,
+        matchScore: jobMatches.matchScore,
+        matchReasons: jobMatches.matchReasons,
+        jobTitle: jobs.title,
+        department: jobs.department,
+        location: jobs.location,
+        employmentType: jobs.employmentType,
+        postedDate: jobs.postedDate,
+      })
+      .from(jobMatches)
+      .innerJoin(jobs, eq(jobMatches.jobId, jobs.id))
+      .where(
+        and(
+          eq(jobMatches.userId, userId),
+          eq(jobs.isActive, 1),
+          gte(jobs.postedDate, oneWeekAgo)
+        )
+      )
+      .orderBy(desc(jobMatches.matchScore));
+
+    // Filter by minimum match score
+    const highMatches = matches.filter(m => {
+      const score = typeof m.matchScore === 'string' ? parseFloat(m.matchScore) : m.matchScore;
+      return score >= minScore;
+    });
+
+    if (highMatches.length === 0) {
+      console.log(`[Email] No new high-match jobs for user ${userId}`);
+      return false;
+    }
+
+    // Prepare job data
+    const jobData: JobMatchData[] = highMatches.map(m => ({
+      jobId: m.jobId,
+      jobTitle: m.jobTitle,
+      department: m.department,
+      location: m.location,
+      employmentType: m.employmentType,
+      matchScore: typeof m.matchScore === 'string' ? parseFloat(m.matchScore) : m.matchScore,
+      matchReasons: m.matchReasons ? JSON.parse(m.matchReasons) : [],
+    }));
+
+    // Generate HTML email
+    const htmlContent = generateWeeklyDigestHTML(user.name || 'Candidate', jobData);
+
+    // Send email via Resend
+    const sent = await sendEmailViaResend({
+      to: user.email,
+      subject: `${highMatches.length} New High-Match Job${highMatches.length > 1 ? 's' : ''} for You`,
+      html: htmlContent,
+    });
+
+    if (sent) {
+      // Log the notification
+      await db.insert(notificationLog).values({
+        userId,
+        type: 'weekly_digest',
+        jobIds: JSON.stringify(jobData.map(j => j.jobId)),
+        sentAt: new Date(),
+      });
+
+      console.log(`[Email] Weekly digest sent to user ${userId}: ${highMatches.length} jobs`);
+    }
+
+    return sent;
+  } catch (error) {
+    console.error(`[Email] Failed to send weekly digest to user ${userId}:`, error);
+    return false;
+  }
+}
+
+/**
+ * Send admin alert when a high-match candidate applies to a job
+ */
+export async function sendAdminCandidateAlert(
+  adminEmail: string,
+  candidateName: string,
+  candidateEmail: string,
+  jobTitle: string,
+  matchScore: number,
+  matchReasons: string[]
+): Promise<boolean> {
+  try {
+    const htmlContent = generateAdminAlertHTML(
+      candidateName,
+      candidateEmail,
+      jobTitle,
+      matchScore,
+      matchReasons
+    );
+
+    const sent = await sendEmailViaResend({
+      to: adminEmail,
+      subject: `High-Match Candidate Applied: ${candidateName} for ${jobTitle}`,
+      html: htmlContent,
+    });
+
+    if (sent) {
+      console.log(`[Email] Admin alert sent to ${adminEmail} for candidate ${candidateName}`);
+    }
+
+    return sent;
+  } catch (error) {
+    console.error('[Email] Failed to send admin alert:', error);
+    return false;
+  }
+}
+
+/**
+ * Generate HTML for weekly digest email
+ */
+function generateWeeklyDigestHTML(userName: string, jobs: JobMatchData[]): string {
+  const jobsHTML = jobs
+    .map(
+      job => `
+    <div style="background: #f8f9fa; border-left: 4px solid #1e40af; padding: 20px; margin-bottom: 20px; border-radius: 4px;">
+      <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 12px;">
+        <h3 style="margin: 0; color: #1e293b; font-size: 18px;">${job.jobTitle}</h3>
+        <span style="background: #10b981; color: white; padding: 4px 12px; border-radius: 12px; font-size: 14px; font-weight: 600;">
+          ${job.matchScore}% Match
+        </span>
+      </div>
+      <p style="margin: 8px 0; color: #64748b; font-size: 14px;">
+        <strong>${job.department}</strong> • ${job.location} • ${job.employmentType}
+      </p>
+      <div style="margin-top: 12px;">
+        <p style="margin: 4px 0; color: #475569; font-size: 14px;"><strong>Why this matches:</strong></p>
+        <ul style="margin: 8px 0; padding-left: 20px; color: #64748b; font-size: 14px;">
+          ${job.matchReasons.slice(0, 3).map(reason => `<li>${reason}</li>`).join('')}
+        </ul>
+      </div>
+      <a href="https://pros-staffing.com/jobs/${job.jobId}" 
+         style="display: inline-block; margin-top: 12px; background: #1e40af; color: white; padding: 10px 20px; text-decoration: none; border-radius: 4px; font-weight: 600;">
+        View Job & Apply
+      </a>
+    </div>
+  `
+    )
+    .join('');
+
+  return `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Your Weekly Job Matches</title>
+</head>
+<body style="margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; background: #f1f5f9;">
+  <div style="max-width: 600px; margin: 0 auto; background: white;">
+    <div style="background: linear-gradient(135deg, #1e40af 0%, #3b82f6 100%); padding: 40px 30px; text-align: center;">
+      <h1 style="margin: 0; color: white; font-size: 28px; font-weight: 700;">PROS</h1>
+      <p style="margin: 8px 0 0 0; color: #dbeafe; font-size: 14px;">Precision Radiation Oncology Solutions</p>
+    </div>
+
+    <div style="padding: 40px 30px;">
+      <h2 style="margin: 0 0 16px 0; color: #1e293b; font-size: 24px;">Hi ${userName},</h2>
+      <p style="margin: 0 0 24px 0; color: #475569; font-size: 16px; line-height: 1.6;">
+        We found <strong>${jobs.length} new job${jobs.length > 1 ? 's' : ''}</strong> that match your profile this week. 
+        These positions align with your skills, experience, and career goals.
+      </p>
+
+      ${jobsHTML}
+
+      <div style="margin-top: 32px; padding: 20px; background: #eff6ff; border-radius: 4px;">
+        <p style="margin: 0; color: #1e40af; font-size: 14px; line-height: 1.6;">
+          💡 <strong>Tip:</strong> Apply early to increase your chances. Most positions receive the highest number of applications within the first 48 hours.
+        </p>
+      </div>
+    </div>
+
+    <div style="padding: 30px; background: #f8f9fa; text-align: center; border-top: 1px solid #e2e8f0;">
+      <p style="margin: 0 0 8px 0; color: #64748b; font-size: 12px;">
+        You're receiving this because you signed up for job match notifications.
+      </p>
+      <p style="margin: 0; color: #64748b; font-size: 12px;">
+        <a href="https://pros-staffing.com/profile" style="color: #1e40af; text-decoration: none;">Manage email preferences</a> • 
+        <a href="https://pros-staffing.com/recommended-jobs" style="color: #1e40af; text-decoration: none;">View all matches</a>
+      </p>
+    </div>
+  </div>
+</body>
+</html>
+  `;
+}
+
+/**
+ * Generate HTML for admin candidate alert email
+ */
+function generateAdminAlertHTML(
+  candidateName: string,
+  candidateEmail: string,
+  jobTitle: string,
+  matchScore: number,
+  matchReasons: string[]
+): string {
+  return `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>High-Match Candidate Alert</title>
+</head>
+<body style="margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; background: #f1f5f9;">
+  <div style="max-width: 600px; margin: 0 auto; background: white;">
+    <div style="background: linear-gradient(135deg, #059669 0%, #10b981 100%); padding: 40px 30px; text-align: center;">
+      <h1 style="margin: 0; color: white; font-size: 28px; font-weight: 700;">🎯 High-Match Candidate</h1>
+      <p style="margin: 8px 0 0 0; color: #d1fae5; font-size: 14px;">New Application Alert</p>
+    </div>
+
+    <div style="padding: 40px 30px;">
+      <div style="background: #f0fdf4; border-left: 4px solid #10b981; padding: 20px; margin-bottom: 24px; border-radius: 4px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+          <h2 style="margin: 0; color: #1e293b; font-size: 20px;">${candidateName}</h2>
+          <span style="background: #10b981; color: white; padding: 6px 16px; border-radius: 12px; font-size: 16px; font-weight: 700;">
+            ${matchScore}% Match
+          </span>
+        </div>
+        <p style="margin: 8px 0 0 0; color: #64748b; font-size: 14px;">
+          📧 ${candidateEmail}
+        </p>
+      </div>
+
+      <h3 style="margin: 0 0 12px 0; color: #1e293b; font-size: 18px;">Applied for: ${jobTitle}</h3>
+
+      <div style="margin-top: 20px;">
+        <h4 style="margin: 0 0 12px 0; color: #475569; font-size: 16px;">Why this is a strong match:</h4>
+        <ul style="margin: 0; padding-left: 20px; color: #64748b; font-size: 14px; line-height: 1.8;">
+          ${matchReasons.map(reason => `<li>${reason}</li>`).join('')}
+        </ul>
+      </div>
+
+      <div style="margin-top: 32px; text-align: center;">
+        <a href="https://pros-staffing.com/admin/applications" 
+           style="display: inline-block; background: #1e40af; color: white; padding: 14px 32px; text-decoration: none; border-radius: 4px; font-weight: 600; font-size: 16px;">
+          Review Application
+        </a>
+      </div>
+
+      <div style="margin-top: 24px; padding: 16px; background: #eff6ff; border-radius: 4px;">
+        <p style="margin: 0; color: #1e40af; font-size: 13px; line-height: 1.6;">
+          💡 <strong>Quick Tip:</strong> High-match candidates tend to receive multiple offers. Consider reaching out within 24-48 hours to maintain competitive advantage.
+        </p>
+      </div>
+    </div>
+
+    <div style="padding: 30px; background: #f8f9fa; text-align: center; border-top: 1px solid #e2e8f0;">
+      <p style="margin: 0; color: #64748b; font-size: 12px;">
+        This is an automated alert from your PROS recruitment system.
+      </p>
+    </div>
+  </div>
+</body>
+</html>
+  `;
+}
+
+/**
+ * Send email using Resend API
+ */
+async function sendEmailViaResend(params: { to: string; subject: string; html: string }): Promise<boolean> {
+  const apiKey = ENV.resendApiKey;
+
+  if (!apiKey) {
+    console.error('[Email] RESEND_API_KEY not configured');
+    return false;
+  }
+
+  try {
+    const response = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        from: 'PROS Staffing <notifications@pros-staffing.com>',
+        to: params.to,
+        subject: params.subject,
+        html: params.html,
+      }),
+    });
+
+    if (!response.ok) {
+      const error = await response.text();
+      console.error('[Email] Resend API error:', error);
+      return false;
+    }
+
+    const result = await response.json();
+    console.log('[Email] Email sent successfully:', result.id);
+    return true;
+  } catch (error) {
+    console.error('[Email] Failed to send email:', error);
+    return false;
+  }
+}
+
+/**
+ * Send weekly digests to all eligible candidates
+ */
+export async function sendAllWeeklyDigests(): Promise<{ sent: number; failed: number }> {
+  const db = await getDb();
+  if (!db) {
+    console.error('[Email] Database not available');
+    return { sent: 0, failed: 0 };
+  }
+
+  try {
+    // Get all users with role 'user' who have email addresses
+    const candidates = await db
+      .select()
+      .from(users)
+      .where(eq(users.role, 'user'));
+
+    let sent = 0;
+    let failed = 0;
+
+    for (const candidate of candidates) {
+      if (!candidate.email) {
+        continue;
+      }
+
+      const success = await sendWeeklyDigest(candidate.id);
+      if (success) {
+        sent++;
+      } else {
+        failed++;
+      }
+
+      // Add small delay to avoid rate limiting
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
+
+    console.log(`[Email] Weekly digest batch complete: ${sent} sent, ${failed} failed`);
+    return { sent, failed };
+  } catch (error) {
+    console.error('[Email] Failed to send weekly digests:', error);
+    return { sent: 0, failed: 0 };
+  }
+}

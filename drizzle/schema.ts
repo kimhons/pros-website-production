@@ -494,3 +494,33 @@ export const jobMatches = mysqlTable("jobMatches", {
 
 export type JobMatch = typeof jobMatches.$inferSelect;
 export type InsertJobMatch = typeof jobMatches.$inferInsert;
+
+/**
+ * Email Preferences - User preferences for email notifications
+ */
+export const emailPreferences = mysqlTable("emailPreferences", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull().unique(), // One preference record per user
+  weeklyDigest: int("weeklyDigest").default(1).notNull(), // 1 = enabled, 0 = disabled
+  instantAlerts: int("instantAlerts").default(1).notNull(), // 1 = enabled, 0 = disabled
+  minMatchScore: int("minMatchScore").default(80).notNull(), // Minimum match score for notifications (0-100)
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type EmailPreferences = typeof emailPreferences.$inferSelect;
+export type InsertEmailPreferences = typeof emailPreferences.$inferInsert;
+
+/**
+ * Notification Log - Track sent email notifications to prevent duplicates
+ */
+export const notificationLog = mysqlTable("notificationLog", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  type: mysqlEnum("type", ["weekly_digest", "admin_alert", "instant_match"]).notNull(),
+  jobIds: text("jobIds"), // JSON array of job IDs included in notification
+  sentAt: timestamp("sentAt").defaultNow().notNull(),
+});
+
+export type NotificationLog = typeof notificationLog.$inferSelect;
+export type InsertNotificationLog = typeof notificationLog.$inferInsert;
