@@ -1577,5 +1577,181 @@ export const assessmentRouter = router({
         jobTitle,
         shareViewCount: (result.shareViewCount || 0) + 1 // Include incremented count
       };
+    }),
+
+  /**
+   * Update leaderboard consent and display name
+   */
+  updateLeaderboardConsent: protectedProcedure
+    .input(z.object({
+      assessmentId: z.number(),
+      showOnLeaderboard: z.boolean(),
+      displayName: z.string().max(100).optional()
+    }))
+    .mutation(async ({ ctx, input }) => {
+      const db = await getDb();
+      if (!db) throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message: 'Database unavailable' });
+
+      // Verify ownership
+      const assessment = await db
+        .select()
+        .from(assessments)
+        .where(eq(assessments.id, input.assessmentId))
+        .limit(1);
+
+      if (!assessment.length) {
+        throw new TRPCError({ code: 'NOT_FOUND', message: 'Assessment not found' });
+      }
+
+      if (assessment[0].userId !== ctx.user.id) {
+        throw new TRPCError({ code: 'FORBIDDEN', message: 'You can only update your own assessments' });
+      }
+
+      if (assessment[0].status !== 'completed') {
+        throw new TRPCError({ code: 'BAD_REQUEST', message: 'Only completed assessments can be added to leaderboard' });
+      }
+
+      await db
+        .update(assessments)
+        .set({
+          showOnLeaderboard: input.showOnLeaderboard ? 1 : 0,
+          leaderboardDisplayName: input.displayName || null
+        })
+        .where(eq(assessments.id, input.assessmentId));
+
+      return { success: true };
+    }),
+
+  /**
+   * Get public leaderboard (no auth required)
+   */
+  getLeaderboard: publicProcedure
+    .input(z.object({
+      jobTitle: z.string().optional(),
+      dimension: z.string().optional(),
+      timePeriod: z.enum(['all', 'month', 'week']).default('all'),
+      limit: z.number().min(1).max(100).default(100)
+    }))
+    .query(async ({ input }) => {
+      const db = await getDb();
+      if (!db) throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message: 'Database unavailable' });
+
+      // Build time filter
+      let timeFilter = sql`1=1`;
+      if (input.timePeriod === 'week') {
+        const weekAgo = new Date();
+        weekAgo.setDate(weekAgo.getDate() - 7);
+        timeFilter = sql`${assessments.completedAt} >= ${weekAgo}`;
+      } else if (input.timePeriod === 'month') {
+        const monthAgo = new Date();
+        monthAgo.setMonth(monthAgo.getMonth() - 1);
+        timeFilter = sql`${assessments.completedAt} >= ${monthAgo}`;
+      }
+
+      // Get assessments that opted into leaderboard
+      const leaderboardAssessments = await db
+        .select({
+          id: assessments.id,
+          userId: assessments.userId,
+          jobId: assessments.jobId,
+          overallScore: assessments.overallScore,
+          compatibilityScore: assessments.compatibilityScore,
+          completedAt: assessments.completedAt,
+          timeSpentMinutes: assessments.timeSpentMinutes,
+          leaderboardDisplayName: assessments.leaderboardDisplayName,
+          clinicalPrecision: assessments.clinicalPrecision,
+          safetyCulture: assessments.safetyCulture,
+          teamwork: assessments.teamwork,
+          stressManagement: assessments.stressManagement,
+          ethicalDecisionMaking: assessments.ethicalDecisionMaking,
+          continuousLearning: assessments.continuousLearning,
+          leadership: assessments.leadership,
+          technicalProblemSolving: assessments.technicalProblemSolving,
+          culturalSensitivity: assessments.culturalSensitivity,
+          organizationalCommitment: assessments.organizationalCommitment
+        })
+        .from(assessments)
+        .where(
+          and(
+            eq(assessments.status, 'completed'),
+            eq(assessments.showOnLeaderboard, 1),
+            timeFilter
+          )
+        )
+        .orderBy(desc(assessments.overallScore), desc(assessments.completedAt))
+        .limit(input.limit);
+
+      // Get user names and job titles
+      const results = await Promise.all(
+        leaderboardAssessments.map(async (assessment) => {
+          // Get user name
+          const user = await db
+            .select({ name: users.name })
+            .from(users)
+            .where(eq(users.id, assessment.userId))
+            .limit(1);
+
+          // Get job title
+          let jobTitle = 'Professional Assessment';
+          try {
+            const job = await db
+              .select({ title: jobs.title })
+              .from(jobs)
+              .where(eq(jobs.id, assessment.jobId))
+              .limit(1);
+            if (job.length > 0) {
+              jobTitle = job[0].title;
+            }
+          } catch (e) {
+            // Job may have been deleted
+          }
+
+          // Use custom display name or fall back to user name
+          const displayName = assessment.leaderboardDisplayName || (user.length > 0 ? user[0].name : 'Anonymous');
+
+          // Get dimension scores
+          const dimensionScores: Record<string, number> = {};
+          Object.entries(dimensionToColumnMap).forEach(([dimension, column]) => {
+            const score = assessment[column as keyof typeof assessment];
+            dimensionScores[dimension] = score ? Number(score) : 0;
+          });
+
+          return {
+            id: assessment.id,
+            displayName,
+            jobTitle,
+            overallScore: assessment.overallScore ? Number(assessment.overallScore) : 0,
+            compatibilityScore: assessment.compatibilityScore ? Number(assessment.compatibilityScore) : 0,
+            completedAt: assessment.completedAt,
+            timeSpentMinutes: assessment.timeSpentMinutes,
+            dimensionScores
+          };
+        })
+      );
+
+      // Filter by job title if specified
+      let filteredResults = results;
+      if (input.jobTitle) {
+        filteredResults = results.filter(r => r.jobTitle.toLowerCase().includes(input.jobTitle!.toLowerCase()));
+      }
+
+      // Sort by specific dimension if specified
+      if (input.dimension && input.dimension !== 'overall') {
+        filteredResults.sort((a, b) => {
+          const scoreA = a.dimensionScores[input.dimension!] || 0;
+          const scoreB = b.dimensionScores[input.dimension!] || 0;
+          if (scoreB !== scoreA) return scoreB - scoreA;
+          // Tie-breaker: completion date (earlier is better)
+          return (a.completedAt?.getTime() || 0) - (b.completedAt?.getTime() || 0);
+        });
+      }
+
+      // Add rank numbers
+      const rankedResults = filteredResults.map((result, index) => ({
+        ...result,
+        rank: index + 1
+      }));
+
+      return rankedResults;
     })
 });

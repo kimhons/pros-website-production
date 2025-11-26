@@ -695,3 +695,50 @@
   - [x] Added LinkedIn logo SVG to all LinkedIn-related buttons
   - [x] Responsive layout with flex-wrap for mobile compatibility
   - [x] Clear visual hierarchy with border separators
+
+## Phase 18: Public Leaderboard & Gamification
+- [x] Update database schema for leaderboard consent
+  - [x] Add showOnLeaderboard field to assessments table (int, 0=hidden, 1=visible)
+  - [x] Add leaderboardDisplayName field for custom names (varchar 100)
+  - [x] Push database schema changes (migration 0018)
+- [x] Build backend API for leaderboard data
+  - [x] Create getLeaderboard procedure (public, no auth required)
+  - [x] Add client-side filtering by job position (via search)
+  - [x] Add filtering by time period (all-time, month, week)
+  - [x] Add filtering by dimension (overall or specific dimension)
+  - [x] Create updateLeaderboardConsent procedure for opt-in/opt-out
+  - [x] Implement ranking logic with tie-breaking by completion date
+  - [x] Add authorization check (only owner can update consent)
+  - [x] Include all 10 dimension scores in leaderboard entries
+- [x] Create leaderboard UI with rankings and filters
+  - [x] Create /leaderboard public page with gradient header
+  - [x] Display top 100 candidates in ranked card layout
+  - [x] Show rank, name, score, job position, completion date, time spent
+  - [x] Add filter controls (time period, dimension, search)
+  - [x] Add search functionality (by name or job title)
+  - [x] Implement responsive card layout with mobile optimization
+  - [x] Add "Join the Leaderboard" CTA section with links to careers
+  - [x] Add empty state for no results
+  - [x] Add route to App.tsx for /leaderboard
+- [x] Add leaderboard consent to candidate portal
+  - [x] Add LeaderboardSection component to MyAssessment page
+  - [x] Add opt-in toggle with enable/disable functionality
+  - [x] Add display name customization field with update button
+  - [x] Show current leaderboard rank if opted in (with trophy icons)
+  - [x] Add "View Full Leaderboard" link
+  - [x] Add preview message when not opted in
+- [x] Add achievement badges and gamification
+  - [x] Create badge system (🏆 Top Performer, ⭐ Top 10, ✨ Top 50, 💎 Excellence, 🌟 Outstanding)
+  - [x] Display badges on leaderboard entries based on rank and score
+  - [x] Add trophy/medal icons for top 3 ranks (gold, silver, bronze)
+  - [x] Add TrendingUp icon for ranks 4-10
+  - [x] Implement getRankBadge function for visual rank indicators
+  - [x] Implement getAchievementBadges function for score-based badges
+- [x] Testing and validation
+  - [x] Write comprehensive vitest tests (7 tests, all passing)
+  - [x] Test opt-in and opt-out functionality
+  - [x] Test authorization (prevent unauthorized updates)
+  - [x] Test public access without authentication
+  - [x] Test time period filtering (week, month, all-time)
+  - [x] Verify privacy (only opted-in candidates shown)
+  - [x] Test dimension scores inclusion in leaderboard entries

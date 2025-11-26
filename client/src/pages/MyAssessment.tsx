@@ -3,10 +3,11 @@ import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, Download, TrendingUp, Award, Target, Share2, Copy, Check, Eye, Link as LinkIcon, X } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Loader2, Download, TrendingUp, Award, Target, Share2, Copy, Check, Eye, Link as LinkIcon, X, Trophy, Medal } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { useParams, useLocation } from "wouter";
+import { useParams, useLocation, Link } from "wouter";
 import AssessmentRadarChart from "@/components/AssessmentRadarChart";
 
 /**
@@ -227,6 +228,9 @@ export default function MyAssessment() {
 
         {/* Share Results Section */}
         <ShareResultsSection assessmentId={assessmentId} />
+
+        {/* Leaderboard Section */}
+        <LeaderboardSection assessmentId={assessmentId} assessment={assessment} />
 
         {/* Actions */}
         <div className="flex gap-4 print:hidden">
@@ -485,6 +489,182 @@ function ShareResultsSection({ assessmentId }: { assessmentId: number }) {
             </div>
           </div>
         )}
+      </CardContent>
+    </Card>
+  );
+}
+
+/**
+ * Leaderboard Section Component
+ */
+function LeaderboardSection({ assessmentId, assessment }: { assessmentId: number; assessment: any }) {
+  const [displayName, setDisplayName] = useState(assessment.leaderboardDisplayName || '');
+  const [showOnLeaderboard, setShowOnLeaderboard] = useState(!!assessment.showOnLeaderboard);
+  const utils = trpc.useUtils();
+
+  const { mutate: updateConsent, isPending } = trpc.assessment.updateLeaderboardConsent.useMutation({
+    onSuccess: () => {
+      utils.assessment.getMyAssessment.invalidate({ assessmentId });
+      toast.success(showOnLeaderboard ? 'Joined the leaderboard!' : 'Removed from leaderboard');
+    },
+    onError: (error) => {
+      toast.error(error.message || 'Failed to update leaderboard settings');
+      // Revert toggle on error
+      setShowOnLeaderboard(!showOnLeaderboard);
+    }
+  });
+
+  const { data: leaderboard } = trpc.assessment.getLeaderboard.useQuery({
+    timePeriod: 'all',
+    limit: 100
+  });
+
+  // Find current user's rank
+  const myRank = leaderboard?.findIndex(entry => entry.id === assessmentId);
+  const currentRank = myRank !== undefined && myRank >= 0 ? myRank + 1 : null;
+
+  const handleToggle = () => {
+    const newValue = !showOnLeaderboard;
+    setShowOnLeaderboard(newValue);
+    updateConsent({
+      assessmentId,
+      showOnLeaderboard: newValue,
+      displayName: displayName || undefined
+    });
+  };
+
+  const handleUpdateDisplayName = () => {
+    updateConsent({
+      assessmentId,
+      showOnLeaderboard,
+      displayName: displayName || undefined
+    });
+  };
+
+  return (
+    <Card className="mb-8">
+      <CardHeader>
+        <div className="flex items-center gap-2">
+          <Trophy className="h-5 w-5 text-primary" />
+          <CardTitle>Leaderboard</CardTitle>
+        </div>
+        <CardDescription>
+          Showcase your skills on the public leaderboard and compete with top radiation oncology professionals
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <div className="space-y-4">
+          {/* Opt-in Toggle */}
+          <div className="flex items-center justify-between p-4 bg-muted/50 rounded-lg">
+            <div className="flex-1">
+              <p className="font-medium mb-1">Show on Public Leaderboard</p>
+              <p className="text-sm text-muted-foreground">
+                Allow your results to be displayed on the public leaderboard
+              </p>
+            </div>
+            <Button
+              variant={showOnLeaderboard ? "default" : "outline"}
+              size="sm"
+              onClick={handleToggle}
+              disabled={isPending}
+            >
+              {isPending ? (
+                <>
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  Updating...
+                </>
+              ) : showOnLeaderboard ? (
+                <>
+                  <Check className="h-4 w-4 mr-2" />
+                  Enabled
+                </>
+              ) : (
+                'Enable'
+              )}
+            </Button>
+          </div>
+
+          {/* Display Name Customization */}
+          {showOnLeaderboard && (
+            <div className="space-y-3">
+              <div>
+                <label className="text-sm font-medium mb-2 block">
+                  Display Name (optional)
+                </label>
+                <div className="flex gap-2">
+                  <Input
+                    placeholder="Leave blank to use your account name"
+                    value={displayName}
+                    onChange={(e) => setDisplayName(e.target.value)}
+                    maxLength={100}
+                  />
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={handleUpdateDisplayName}
+                    disabled={isPending || displayName === assessment.leaderboardDisplayName}
+                  >
+                    Update
+                  </Button>
+                </div>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Customize how your name appears on the leaderboard
+                </p>
+              </div>
+
+              {/* Current Rank */}
+              {currentRank && (
+                <div className="p-4 bg-primary/10 rounded-lg border border-primary/20">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm text-muted-foreground mb-1">Your Current Rank</p>
+                      <div className="flex items-center gap-2">
+                        {currentRank === 1 && <Trophy className="h-6 w-6 text-yellow-500" />}
+                        {currentRank === 2 && <Medal className="h-6 w-6 text-gray-400" />}
+                        {currentRank === 3 && <Medal className="h-6 w-6 text-amber-600" />}
+                        {currentRank > 3 && <TrendingUp className="h-6 w-6 text-primary" />}
+                        <span className="text-2xl font-bold text-primary">#{currentRank}</span>
+                        <span className="text-muted-foreground">of {leaderboard?.length || 0}</span>
+                      </div>
+                    </div>
+                    <Link href="/leaderboard">
+                      <Button variant="outline" size="sm">
+                        View Full Leaderboard
+                      </Button>
+                    </Link>
+                  </div>
+                </div>
+              )}
+
+              {!currentRank && (
+                <div className="p-4 bg-muted/50 rounded-lg">
+                  <p className="text-sm text-muted-foreground">
+                    Your rank will appear here once the leaderboard is updated.
+                  </p>
+                  <Link href="/leaderboard">
+                    <Button variant="link" className="p-0 h-auto text-sm">
+                      View Full Leaderboard →
+                    </Button>
+                  </Link>
+                </div>
+              )}
+            </div>
+          )}
+
+          {!showOnLeaderboard && (
+            <div className="p-4 bg-muted/50 rounded-lg text-center">
+              <Trophy className="h-12 w-12 mx-auto mb-2 text-muted-foreground/50" />
+              <p className="text-sm text-muted-foreground mb-3">
+                Enable leaderboard visibility to showcase your professional skills and compete with top performers!
+              </p>
+              <Link href="/leaderboard">
+                <Button variant="link" className="p-0 h-auto text-sm">
+                  Preview Leaderboard →
+                </Button>
+              </Link>
+            </div>
+          )}
+        </div>
       </CardContent>
     </Card>
   );

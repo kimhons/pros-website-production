@@ -348,6 +348,9 @@ export const assessments = mysqlTable("assessments", {
   isPubliclyShared: int("isPubliclyShared").default(0).notNull(), // 0 = private, 1 = public
   shareViewCount: int("shareViewCount").default(0).notNull(), // Number of times shared link was viewed
   sharedAt: timestamp("sharedAt"), // When sharing was first enabled
+  // Leaderboard
+  showOnLeaderboard: int("showOnLeaderboard").default(0).notNull(), // 0 = hidden, 1 = visible on leaderboard
+  leaderboardDisplayName: varchar("leaderboardDisplayName", { length: 100 }), // Custom name for leaderboard (defaults to user name)
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 });
