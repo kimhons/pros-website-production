@@ -19,7 +19,8 @@ import {
   AlertCircle,
   Loader2,
   RefreshCw,
-  GitCompare
+  GitCompare,
+  Save
 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -28,12 +29,25 @@ export default function AICandidateWidget() {
   const [limit] = useState(3);
   const [selectedCandidates, setSelectedCandidates] = useState<number[]>([]);
   const [showComparison, setShowComparison] = useState(false);
+  const [showSaveDialog, setShowSaveDialog] = useState(false);
+  const [comparisonName, setComparisonName] = useState("");
   const { data: recommendations, isLoading, refetch, isRefetching } = trpc.employer.getAIRecommendations.useQuery(
     { limit },
     {
       refetchOnWindowFocus: false,
     }
   );
+  
+  const saveComparisonMutation = trpc.employer.saveComparison.useMutation({
+    onSuccess: () => {
+      toast.success("Comparison saved successfully!");
+      setShowSaveDialog(false);
+      setComparisonName("");
+    },
+    onError: (error) => {
+      toast.error(`Failed to save comparison: ${error.message}`);
+    },
+  });
 
   const getScoreColor = (score: number) => {
     if (score >= 80) return "text-green-600 bg-green-50 border-green-200";
@@ -87,6 +101,23 @@ export default function AICandidateWidget() {
   const clearSelection = () => {
     setSelectedCandidates([]);
     setShowComparison(false);
+  };
+
+  const handleSaveComparison = () => {
+    if (!comparisonName.trim()) {
+      toast.error("Please enter a name for this comparison");
+      return;
+    }
+    
+    const selectedData = recommendations?.filter(c => 
+      selectedCandidates.includes(c.applicationId)
+    ) || [];
+    
+    saveComparisonMutation.mutate({
+      name: comparisonName.trim(),
+      candidateIds: selectedCandidates,
+      comparisonData: selectedData,
+    });
   };
 
   if (isLoading) {
@@ -596,17 +627,87 @@ export default function AICandidateWidget() {
               </div>
 
               {/* Action Buttons */}
-              <div className="flex justify-end gap-3 pt-4 border-t">
-                <Button variant="outline" onClick={clearSelection}>
-                  Clear Selection
+              <div className="flex justify-between items-center pt-4 border-t">
+                <Button 
+                  variant="outline" 
+                  onClick={() => setShowSaveDialog(true)}
+                  disabled={saveComparisonMutation.isPending}
+                >
+                  <Save className="h-4 w-4 mr-2" />
+                  Save Comparison
                 </Button>
-                <Button onClick={() => setShowComparison(false)}>
-                  Close Comparison
-                </Button>
+                <div className="flex gap-3">
+                  <Button variant="outline" onClick={clearSelection}>
+                    Clear Selection
+                  </Button>
+                  <Button onClick={() => setShowComparison(false)}>
+                    Close Comparison
+                  </Button>
+                </div>
               </div>
             </div>
           );
         })()}
+      </DialogContent>
+    </Dialog>
+
+    {/* Save Comparison Dialog */}
+    <Dialog open={showSaveDialog} onOpenChange={setShowSaveDialog}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Save Comparison</DialogTitle>
+          <DialogDescription>
+            Give this comparison a name so you can find it later
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4 py-4">
+          <div>
+            <label htmlFor="comparison-name" className="text-sm font-medium mb-2 block">
+              Comparison Name
+            </label>
+            <input
+              id="comparison-name"
+              type="text"
+              value={comparisonName}
+              onChange={(e) => setComparisonName(e.target.value)}
+              placeholder="e.g., Top 3 Medical Physicists - Jan 2025"
+              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  handleSaveComparison();
+                }
+              }}
+            />
+          </div>
+          <div className="flex justify-end gap-3">
+            <Button 
+              variant="outline" 
+              onClick={() => {
+                setShowSaveDialog(false);
+                setComparisonName("");
+              }}
+              disabled={saveComparisonMutation.isPending}
+            >
+              Cancel
+            </Button>
+            <Button 
+              onClick={handleSaveComparison}
+              disabled={saveComparisonMutation.isPending || !comparisonName.trim()}
+            >
+              {saveComparisonMutation.isPending ? (
+                <>
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  Saving...
+                </>
+              ) : (
+                <>
+                  <Save className="h-4 w-4 mr-2" />
+                  Save
+                </>
+              )}
+            </Button>
+          </div>
+        </div>
       </DialogContent>
     </Dialog>
   </>

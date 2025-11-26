@@ -51,6 +51,7 @@ import RecommendedJobs from "./pages/RecommendedJobs";
 import AICareerCoach from "./pages/AICareerCoach";
 import AIJobGenerator from "./pages/employer/AIJobGenerator";
 import AIInterviewQuestions from "./pages/employer/AIInterviewQuestions";
+import SavedComparisons from "./pages/employer/SavedComparisons";
 import AdminMatchedCandidates from "./pages/admin/MatchedCandidates";
 import AdminEmailMonitoring from "./pages/admin/EmailMonitoring";
 import AdminFeedbackAnalytics from "./pages/admin/FeedbackAnalytics";
@@ -83,6 +84,7 @@ function Router() {
       <Route path={"/employer/jobs/new"} component={EmployerPostJob} />
       <Route path={"/employer/ai/job-generator"} component={AIJobGenerator} />
       <Route path={"/employer/ai/interview-questions"} component={AIInterviewQuestions} />
+      <Route path={"/employer/saved-comparisons"} component={SavedComparisons} />
       <Route path={"/employer/jobs/edit/:id"} component={EmployerPostJob} />
       <Route path={"/admin"} component={AdminDashboard} />
       <Route path={"/admin/jobs"} component={AdminJobs} />

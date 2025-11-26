@@ -1456,3 +1456,23 @@
   - [x] Add responsive design for mobile
   - [x] Implement clear selection functionality
   - [x] Add helpful tooltips and guidance
+
+
+## Saved Comparisons Feature ✅ COMPLETE
+- [x] Database schema
+  - [x] Create savedComparisons table
+  - [x] Store comparison metadata (name, date, employer)
+  - [x] Store candidate IDs and snapshot data
+  - [x] Add database queries for CRUD operations
+- [x] Save functionality
+  - [x] Add "Save Comparison" button to modal
+  - [x] Create save dialog with name input
+  - [x] Store comparison data to database
+  - [x] Show success confirmation
+- [x] Saved comparisons page
+  - [x] Create page to list all saved comparisons
+  - [x] Display comparison cards with metadata
+  - [x] Add view/reopen functionality
+  - [x] Add rename functionality
+  - [x] Add delete functionality
+  - [x] Add navigation link from dashboard

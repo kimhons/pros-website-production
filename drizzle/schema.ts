@@ -590,3 +590,20 @@ export const matchFeedback = mysqlTable("matchFeedback", {
 
 export type MatchFeedback = typeof matchFeedback.$inferSelect;
 export type InsertMatchFeedback = typeof matchFeedback.$inferInsert;
+
+
+/**
+ * Saved Candidate Comparisons - Allows employers to save and revisit candidate comparisons
+ */
+export const savedComparisons = mysqlTable("savedComparisons", {
+  id: int("id").autoincrement().primaryKey(),
+  employerId: int("employerId").notNull(), // Foreign key to companies table
+  name: varchar("name", { length: 255 }).notNull(), // User-defined name for the comparison
+  candidateIds: text("candidateIds").notNull(), // JSON array of application IDs
+  comparisonData: text("comparisonData").notNull(), // JSON snapshot of comparison data
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type SavedComparison = typeof savedComparisons.$inferSelect;
+export type InsertSavedComparison = typeof savedComparisons.$inferInsert;

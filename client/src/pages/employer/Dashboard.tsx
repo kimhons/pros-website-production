@@ -3,7 +3,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { useLocation } from "wouter";
 import { trpc } from "@/lib/trpc";
-import { Briefcase, Users, FileText, TrendingUp, Plus, Eye, Building2, Sparkles, FileQuestion, UserCheck } from "lucide-react";
+import { Briefcase, Users, FileText, TrendingUp, Plus, Eye, Building2, Sparkles, FileQuestion, UserCheck, Folder } from "lucide-react";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { formatDistanceToNow } from "date-fns";
 import AICandidateWidget from "@/components/AICandidateWidget";
@@ -236,6 +236,18 @@ export default function EmployerDashboard() {
                 </CardTitle>
                 <CardDescription>
                   Intelligent resume analysis and candidate ranking (coming soon)
+                </CardDescription>
+              </CardHeader>
+            </Card>
+
+            <Card className="hover:shadow-lg transition-shadow cursor-pointer border-orange-200 bg-gradient-to-br from-orange-50 to-white" onClick={() => setLocation("/employer/saved-comparisons")}>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-orange-900">
+                  <Folder className="h-5 w-5 text-orange-600" />
+                  Saved Comparisons
+                </CardTitle>
+                <CardDescription>
+                  View and manage your saved candidate comparison evaluations
                 </CardDescription>
               </CardHeader>
             </Card>

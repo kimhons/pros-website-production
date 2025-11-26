@@ -1,6 +1,6 @@
 import { eq, desc, and, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { InsertUser, users, jobs, applications, contacts, InsertJob, InsertApplication, InsertContact, protocols, protocolFavorites, InsertProtocol, InsertProtocolFavorite, blogPosts, InsertBlogPost, notifications, InsertNotification, companies, InsertCompany } from "../drizzle/schema";
+import { InsertUser, users, savedComparisons, InsertSavedComparison, jobs, applications, contacts, InsertJob, InsertApplication, InsertContact, protocols, protocolFavorites, InsertProtocol, InsertProtocolFavorite, blogPosts, InsertBlogPost, notifications, InsertNotification, companies, InsertCompany } from "../drizzle/schema";
 import { ENV } from './_core/env';
 
 let _db: ReturnType<typeof drizzle> | null = null;
@@ -665,4 +665,47 @@ export async function getApplicationsByEmployerId(employerId: number) {
     .orderBy(desc(applications.submittedAt));
   
   return result;
+}
+
+
+// Saved Comparisons
+export async function createSavedComparison(data: InsertSavedComparison) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  
+  const result = await db.insert(savedComparisons).values(data);
+  return result;
+}
+
+export async function getSavedComparisonsByEmployerId(employerId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  
+  return await db.select().from(savedComparisons)
+    .where(eq(savedComparisons.employerId, employerId))
+    .orderBy(desc(savedComparisons.createdAt));
+}
+
+export async function getSavedComparisonById(id: number) {
+  const db = await getDb();
+  if (!db) return undefined;
+  
+  const result = await db.select().from(savedComparisons)
+    .where(eq(savedComparisons.id, id))
+    .limit(1);
+  return result.length > 0 ? result[0] : undefined;
+}
+
+export async function updateSavedComparison(id: number, updates: Partial<InsertSavedComparison>) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  
+  await db.update(savedComparisons).set(updates).where(eq(savedComparisons.id, id));
+}
+
+export async function deleteSavedComparison(id: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  
+  await db.delete(savedComparisons).where(eq(savedComparisons.id, id));
 }

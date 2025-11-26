@@ -2139,6 +2139,108 @@ export const appRouter = router({
         
         return await generateCandidateRecommendations(formattedApplications, input.limit);
       }),
+
+    // Protected: Save a candidate comparison
+    saveComparison: protectedProcedure
+      .input(z.object({
+        name: z.string().min(1),
+        candidateIds: z.array(z.number()),
+        comparisonData: z.any(), // Full comparison data snapshot
+      }))
+      .mutation(async ({ ctx, input }) => {
+        const company = await db.getCompanyByUserId(ctx.user.id);
+        if (!company) {
+          throw new Error("Company not found");
+        }
+        
+        await db.createSavedComparison({
+          employerId: company.id,
+          name: input.name,
+          candidateIds: JSON.stringify(input.candidateIds),
+          comparisonData: JSON.stringify(input.comparisonData),
+        });
+        
+        return { success: true };
+      }),
+
+    // Protected: Get all saved comparisons
+    getSavedComparisons: protectedProcedure
+      .query(async ({ ctx }) => {
+        const company = await db.getCompanyByUserId(ctx.user.id);
+        if (!company) {
+          return [];
+        }
+        
+        const comparisons = await db.getSavedComparisonsByEmployerId(company.id);
+        return comparisons.map(c => ({
+          ...c,
+          candidateIds: JSON.parse(c.candidateIds),
+          comparisonData: JSON.parse(c.comparisonData),
+        }));
+      }),
+
+    // Protected: Get a single saved comparison
+    getSavedComparison: protectedProcedure
+      .input(z.object({ id: z.number() }))
+      .query(async ({ ctx, input }) => {
+        const comparison = await db.getSavedComparisonById(input.id);
+        if (!comparison) {
+          throw new Error("Comparison not found");
+        }
+        
+        // Verify ownership
+        const company = await db.getCompanyByUserId(ctx.user.id);
+        if (!company || comparison.employerId !== company.id) {
+          throw new Error("Access denied");
+        }
+        
+        return {
+          ...comparison,
+          candidateIds: JSON.parse(comparison.candidateIds),
+          comparisonData: JSON.parse(comparison.comparisonData),
+        };
+      }),
+
+    // Protected: Update saved comparison name
+    updateSavedComparison: protectedProcedure
+      .input(z.object({
+        id: z.number(),
+        name: z.string().min(1),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        const comparison = await db.getSavedComparisonById(input.id);
+        if (!comparison) {
+          throw new Error("Comparison not found");
+        }
+        
+        // Verify ownership
+        const company = await db.getCompanyByUserId(ctx.user.id);
+        if (!company || comparison.employerId !== company.id) {
+          throw new Error("Access denied");
+        }
+        
+        await db.updateSavedComparison(input.id, { name: input.name });
+        return { success: true };
+      }),
+
+    // Protected: Delete saved comparison
+    deleteSavedComparison: protectedProcedure
+      .input(z.object({ id: z.number() }))
+      .mutation(async ({ ctx, input }) => {
+        const comparison = await db.getSavedComparisonById(input.id);
+        if (!comparison) {
+          throw new Error("Comparison not found");
+        }
+        
+        // Verify ownership
+        const company = await db.getCompanyByUserId(ctx.user.id);
+        if (!company || comparison.employerId !== company.id) {
+          throw new Error("Access denied");
+        }
+        
+        await db.deleteSavedComparison(input.id);
+        return { success: true };
+      }),
   }),
 
   // Assessment system
