@@ -1294,3 +1294,112 @@
   - [x] Test analytics calculations
   - [x] Verify algorithm adjustments
   - [ ] Test UI interactions
+
+
+## Satisfaction Rate Trend Chart
+- [ ] Backend endpoint for weekly satisfaction data
+  - [ ] Aggregate feedback by week
+  - [ ] Calculate satisfaction rate per week
+  - [ ] Return time-series data for chart
+- [ ] Frontend time-series chart
+  - [ ] Add LineChart to FeedbackAnalytics page
+  - [ ] Display weekly satisfaction rate trend
+  - [ ] Add date range selector (last 4 weeks, 3 months, 6 months, 1 year)
+- [ ] Testing
+  - [ ] Test weekly aggregation accuracy
+  - [ ] Test chart rendering
+  - [ ] Verify trend calculations
+
+
+## Comprehensive AI Portal Enhancements
+
+### Candidate Portal AI Features
+- [x] AI Career Coach Assistant
+  - [x] Chat interface for career guidance
+  - [x] Resume improvement suggestions
+  - [x] Interview preparation tips
+  - [x] Skill gap analysis and learning recommendations
+  - [x] Career path visualization
+- [ ] AI-Powered Application Assistant
+  - [ ] Auto-fill application forms from resume
+  - [ ] Cover letter generator tailored to job
+  - [ ] Application strength analyzer
+  - [ ] Suggested improvements before submission
+- [ ] Intelligent Job Search
+  - [ ] Natural language job search ("remote medical physicist jobs")
+  - [ ] AI-powered job descriptions summarization
+  - [ ] Salary prediction based on skills and experience
+  - [ ] Company culture insights from AI analysis
+- [ ] Interview Preparation AI
+  - [ ] Mock interview question generator
+  - [ ] Answer evaluation and feedback
+  - [ ] Video interview practice with AI feedback
+  - [ ] Common question bank for radiation oncology roles
+
+### Employer Portal AI Features
+- [ ] AI Recruitment Assistant
+  - [ ] Job description generator from requirements
+  - [ ] Automatic job posting optimization
+  - [ ] Candidate screening automation
+  - [ ] Interview question generator based on role
+- [ ] Intelligent Candidate Ranking
+  - [ ] AI-powered resume screening
+  - [ ] Skill extraction and matching
+  - [ ] Cultural fit prediction
+  - [ ] Retention risk assessment
+- [ ] Automated Workflow Tools
+  - [ ] Auto-response to common candidate questions
+  - [ ] Interview scheduling AI assistant
+  - [ ] Offer letter generator
+  - [ ] Onboarding checklist automation
+- [ ] Predictive Analytics
+  - [ ] Time-to-hire predictions
+  - [ ] Candidate acceptance probability
+  - [ ] Salary recommendation engine
+  - [ ] Market demand forecasting
+
+### Admin Portal AI Features
+- [ ] AI-Powered Dashboard Analytics
+  - [ ] Predictive hiring trends
+  - [ ] Anomaly detection in application patterns
+  - [ ] Automated insights and recommendations
+  - [ ] Natural language query interface for data
+- [ ] Intelligent Moderation Tools
+  - [ ] AI content moderation for job posts
+  - [ ] Spam detection for applications
+  - [ ] Duplicate candidate detection
+  - [ ] Quality score for job postings
+- [ ] Automated Reporting
+  - [ ] AI-generated weekly summary reports
+  - [ ] Performance metrics analysis
+  - [ ] Trend identification and alerts
+  - [ ] Custom report generation from natural language
+- [ ] System Optimization AI
+  - [ ] Matching algorithm auto-tuning
+  - [ ] A/B test result analysis
+  - [ ] User experience optimization suggestions
+  - [ ] Performance bottleneck identification
+
+### Cross-Portal AI Infrastructure
+- [ ] Shared AI Services
+  - [ ] Centralized LLM service layer
+  - [ ] Embedding generation for semantic search
+  - [ ] Entity extraction service
+  - [ ] Sentiment analysis service
+- [ ] AI Model Management
+  - [ ] Model versioning and deployment
+  - [ ] Performance monitoring
+  - [ ] A/B testing framework
+  - [ ] Feedback loop for model improvement
+- [ ] Privacy and Compliance
+  - [ ] PII detection and masking
+  - [ ] Bias detection in AI recommendations
+  - [ ] Audit logging for AI decisions
+  - [ ] GDPR-compliant data handling
+
+### Testing and Validation
+- [ ] Unit tests for AI services
+- [ ] Integration tests for AI workflows
+- [ ] User acceptance testing
+- [ ] Performance benchmarking
+- [ ] Bias and fairness testing

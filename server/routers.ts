@@ -1111,6 +1111,141 @@ export const appRouter = router({
       }),
   }),
 
+  // AI Career Coach
+  careerCoach: router({
+    // Chat with career coach
+    chat: protectedProcedure
+      .input(z.object({
+        message: z.string(),
+        history: z.array(z.object({
+          role: z.enum(['system', 'user', 'assistant']),
+          content: z.string(),
+        })).optional(),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        const { getCareerAdvice } = await import('./aiCareerCoach');
+        
+        // Build context from user profile
+        const userSkills = await getDb().then(db => 
+          db!.select().from(skills).where(eq(skills.userId, ctx.user.id))
+        );
+        
+        const context = {
+          userId: ctx.user.id,
+          userName: ctx.user.name || undefined,
+          skills: userSkills.map(s => s.skillName),
+        };
+        
+        const messages = input.history?.map(h => ({
+          role: h.role as 'system' | 'user' | 'assistant',
+          content: h.content
+        })) || [];
+        
+        const response = await getCareerAdvice({ messages, context }, input.message);
+        return { response };
+      }),
+
+    // Analyze resume
+    analyzeResume: protectedProcedure
+      .input(z.object({
+        resumeText: z.string(),
+        targetRole: z.string().optional(),
+      }))
+      .mutation(async ({ input }) => {
+        const { analyzeResume } = await import('./aiCareerCoach');
+        return await analyzeResume(input.resumeText, input.targetRole);
+      }),
+
+    // Generate cover letter
+    generateCoverLetter: protectedProcedure
+      .input(z.object({
+        jobId: z.number(),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        const { generateCoverLetter } = await import('./aiCareerCoach');
+        
+        // Get job details
+        const database = await getDb();
+        const jobDetails = await database!.select().from(jobs).where(eq(jobs.id, input.jobId)).limit(1);
+        if (jobDetails.length === 0) {
+          throw new TRPCError({ code: 'NOT_FOUND', message: 'Job not found' });
+        }
+        
+        const job = jobDetails[0];
+        
+        // Get user profile and work history
+        const userSkills = await database!.select().from(skills).where(eq(skills.userId, ctx.user.id));
+        const userWorkHistory = await database!.select().from(workHistory).where(eq(workHistory.userId, ctx.user.id));
+        
+        // Build candidate background
+        const background = `${userWorkHistory.map(w => 
+          `${w.title} at ${w.company} (${w.startDate} - ${w.endDate || 'Present'})`
+        ).join('\n')}`;
+        
+        const coverLetter = await generateCoverLetter({
+          candidateName: ctx.user.name || 'Candidate',
+          candidateBackground: background,
+          jobTitle: job.title,
+          companyName: 'Healthcare Facility', // Could be enhanced with actual company data
+          jobDescription: job.description,
+          keySkills: userSkills.map(s => s.skillName),
+        });
+        
+        return { coverLetter };
+      }),
+
+    // Analyze skill gaps
+    analyzeSkillGaps: protectedProcedure
+      .input(z.object({
+        targetRole: z.string(),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        const { analyzeSkillGaps } = await import('./aiCareerCoach');
+        
+        const database = await getDb();
+        const userSkills = await database!.select().from(skills).where(eq(skills.userId, ctx.user.id));
+        const userWorkHistory = await database!.select().from(workHistory).where(eq(workHistory.userId, ctx.user.id));
+        
+        // Calculate years of experience
+        const yearsExperience = userWorkHistory.reduce((total, work) => {
+          if (!work.startDate) return total;
+          const start = new Date(work.startDate);
+          const end = work.endDate ? new Date(work.endDate) : new Date();
+          const years = (end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24 * 365);
+          return total + years;
+        }, 0);
+        
+        return await analyzeSkillGaps({
+          currentSkills: userSkills.map(s => s.skillName),
+          targetRole: input.targetRole,
+          yearsExperience: Math.round(yearsExperience),
+        });
+      }),
+
+    // Generate interview questions
+    generateInterviewQuestions: protectedProcedure
+      .input(z.object({
+        jobId: z.number(),
+      }))
+      .mutation(async ({ input }) => {
+        const { generateInterviewQuestions } = await import('./aiCareerCoach');
+        
+        const database = await getDb();
+        const jobDetails = await database!.select().from(jobs).where(eq(jobs.id, input.jobId)).limit(1);
+        if (jobDetails.length === 0) {
+          throw new TRPCError({ code: 'NOT_FOUND', message: 'Job not found' });
+        }
+        
+        const job = jobDetails[0];
+        
+        return await generateInterviewQuestions({
+          jobTitle: job.title,
+          jobDescription: job.description,
+          experienceLevel: 'mid', // Could be enhanced with actual level detection
+        });
+      }),
+  }),
+
   // Notifications
   notifications: router({
     // Get notifications for current user

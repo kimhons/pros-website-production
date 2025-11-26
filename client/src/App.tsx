@@ -48,6 +48,7 @@ import Leaderboard from "./pages/Leaderboard";
 import CandidateProfile from "./pages/CandidateProfile";
 import MyApplications from "./pages/MyApplications";
 import RecommendedJobs from "./pages/RecommendedJobs";
+import AICareerCoach from "./pages/AICareerCoach";
 import AdminMatchedCandidates from "./pages/admin/MatchedCandidates";
 import AdminEmailMonitoring from "./pages/admin/EmailMonitoring";
 import AdminFeedbackAnalytics from "./pages/admin/FeedbackAnalytics";
@@ -71,6 +72,7 @@ function Router() {
       <Route path={"/careers/:id"} component={JobDetail} />
       <Route path={"/profile"} component={Profile} />
       <Route path={"/recommended-jobs"} component={RecommendedJobs} />
+      <Route path={"/ai-career-coach"} component={AICareerCoach} />
       <Route path={"/employer/dashboard"} component={EmployerDashboard} />
       <Route path={"/employer/register"} component={EmployerRegister} />
       <Route path={"/employer/profile"} component={EmployerProfile} />
