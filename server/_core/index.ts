@@ -7,6 +7,8 @@ import { registerOAuthRoutes } from "./oauth";
 import { appRouter } from "../routers";
 import { createContext } from "./context";
 import { serveStatic, setupVite } from "./vite";
+import { socialMetaTagsMiddleware } from "./socialMetaTags";
+import { generateOGImage } from "./ogImageGenerator";
 
 function isPortAvailable(port: number): Promise<boolean> {
   return new Promise(resolve => {
@@ -33,8 +35,29 @@ async function startServer() {
   // Configure body parser with larger size limit for file uploads
   app.use(express.json({ limit: "50mb" }));
   app.use(express.urlencoded({ limit: "50mb", extended: true }));
+  // Social media crawler meta tags middleware (must be before static files)
+  app.use(socialMetaTagsMiddleware);
   // OAuth callback under /api/oauth/callback
   registerOAuthRoutes(app);
+  // OG image generation endpoint
+  app.get("/api/og-image/:shareToken", async (req, res) => {
+    try {
+      const { shareToken } = req.params;
+      const imageBuffer = await generateOGImage(shareToken);
+      
+      if (imageBuffer) {
+        res.setHeader('Content-Type', 'image/png');
+        res.setHeader('Cache-Control', 'public, max-age=86400'); // Cache for 24 hours
+        res.send(imageBuffer);
+      } else {
+        res.status(404).send('Assessment not found');
+      }
+    } catch (error) {
+      console.error('[OG Image] Error generating image:', error);
+      res.status(500).send('Error generating image');
+    }
+  });
+  
   // tRPC API
   app.use(
     "/api/trpc",

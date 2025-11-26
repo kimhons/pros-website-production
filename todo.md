@@ -635,3 +635,37 @@
   - [x] Test share link revocation
   - [x] Test token reuse for multiple generations
   - [x] Verify analytics tracking (view count increments)
+
+## Phase 16: Open Graph & Twitter Card Meta Tags for Rich Social Previews
+- [x] Add dynamic meta tags to public results page
+  - [x] Install react-helmet-async for dynamic meta tag management
+  - [x] Add HelmetProvider to main.tsx
+  - [x] Add Helmet component to PublicAssessmentResults with dynamic meta tags
+  - [x] Add Open Graph meta tags (og:title, og:description, og:image, og:url, og:type, og:site_name)
+  - [x] Add Twitter Card meta tags (twitter:card, twitter:title, twitter:description, twitter:image)
+  - [x] Include assessment score and top strengths in meta descriptions
+  - [x] Add canonical URL and robots meta tags for SEO
+- [x] Implement server-side meta tag injection
+  - [x] Create socialMetaTags middleware to detect social media crawlers
+  - [x] Detect crawler user agents (Facebook, Twitter, LinkedIn, Slack, WhatsApp, etc.)
+  - [x] Generate HTML with meta tags server-side for crawlers
+  - [x] Fetch assessment data from database for meta tag generation
+  - [x] Add redirect script for real users to actual page
+  - [x] Register middleware before static file serving
+- [x] Create OG image generation endpoint
+  - [x] Install canvas library for server-side image generation
+  - [x] Design OG image template (1200x630) with gradient background
+  - [x] Create /api/og-image/:shareToken endpoint
+  - [x] Display overall score and compatibility percentage
+  - [x] Show top 3 professional strengths with scores
+  - [x] Add PROS branding and professional styling
+  - [x] Implement 24-hour cache headers for performance
+  - [x] Handle errors gracefully (404 for invalid tokens)
+- [x] Testing and validation
+  - [x] Write comprehensive vitest tests (6 tests, all passing)
+  - [x] Test OG image generation for shared assessments
+  - [x] Test null return for non-existent/revoked tokens
+  - [x] Verify public assessment data includes all required fields
+  - [x] Test different images for different assessments
+  - [x] Verify correct OG image dimensions (1200x630)
+  - [x] Validate PNG image format and signature

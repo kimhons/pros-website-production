@@ -4,6 +4,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Loader2, Award, Eye, ExternalLink, TrendingUp } from "lucide-react";
 import { useParams, useLocation } from "wouter";
+import { Helmet } from "react-helmet-async";
 import AssessmentRadarChart from "@/components/AssessmentRadarChart";
 import { APP_LOGO, APP_TITLE } from "@/const";
 
@@ -51,8 +52,42 @@ export default function PublicAssessmentResults() {
   const dimensionEntries = Object.entries(assessment.dimensionScores).sort((a, b) => b[1] - a[1]);
   const topStrengths = dimensionEntries.slice(0, 3);
 
+  // Prepare meta tag content
+  const pageUrl = `${window.location.origin}/share/${shareToken}`;
+  const pageTitle = `Professional Assessment Results - ${assessment.jobTitle} | ${APP_TITLE}`;
+  const pageDescription = `View professional assessment results: ${Number(assessment.overallScore).toFixed(1)}/5.0 overall score with ${Number(assessment.compatibilityScore).toFixed(1)}% role compatibility. Top strengths: ${topStrengths.map(([d]) => d).join(', ')}.`;
+  const ogImageUrl = `${window.location.origin}/api/og-image/${shareToken}`;
+
   return (
     <div className="min-h-screen bg-gradient-to-b from-background to-muted/20">
+      <Helmet>
+        {/* Primary Meta Tags */}
+        <title>{pageTitle}</title>
+        <meta name="title" content={pageTitle} />
+        <meta name="description" content={pageDescription} />
+
+        {/* Open Graph / Facebook */}
+        <meta property="og:type" content="website" />
+        <meta property="og:url" content={pageUrl} />
+        <meta property="og:title" content={pageTitle} />
+        <meta property="og:description" content={pageDescription} />
+        <meta property="og:image" content={ogImageUrl} />
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
+        <meta property="og:site_name" content={APP_TITLE} />
+
+        {/* Twitter */}
+        <meta property="twitter:card" content="summary_large_image" />
+        <meta property="twitter:url" content={pageUrl} />
+        <meta property="twitter:title" content={pageTitle} />
+        <meta property="twitter:description" content={pageDescription} />
+        <meta property="twitter:image" content={ogImageUrl} />
+
+        {/* Additional SEO */}
+        <meta name="robots" content="index, follow" />
+        <link rel="canonical" href={pageUrl} />
+      </Helmet>
+
       {/* Header with PROS branding */}
       <div className="border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
         <div className="container flex h-16 items-center justify-between">
