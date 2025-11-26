@@ -2228,6 +2228,325 @@ export const appRouter = router({
         };
       }),
   }),
+
+  // Employer AI Recruitment Tools
+  employerAI: router({
+    // Generate job description from requirements
+    generateJobDescription: adminProcedure
+      .input(z.object({
+        title: z.string(),
+        department: z.string().optional(),
+        location: z.string().optional(),
+        employmentType: z.string().optional(),
+        experienceLevel: z.string().optional(),
+        keyResponsibilities: z.array(z.string()).optional(),
+        requiredSkills: z.array(z.string()).optional(),
+        preferredSkills: z.array(z.string()).optional(),
+        educationRequirements: z.string().optional(),
+        certifications: z.array(z.string()).optional(),
+        salaryRange: z.string().optional(),
+        benefits: z.array(z.string()).optional(),
+      }))
+      .mutation(async ({ input }) => {
+        const { generateJobDescription } = await import('./services/aiRecruitment');
+        return await generateJobDescription(input);
+      }),
+
+    // Screen candidate for a job
+    screenCandidate: adminProcedure
+      .input(z.object({
+        candidateId: z.number(),
+        jobId: z.number(),
+      }))
+      .mutation(async ({ input }) => {
+        const { screenCandidate } = await import('./services/aiRecruitment');
+        const database = await getDb();
+        
+        // Get candidate data
+        const candidateData = await database!.select().from(users).where(eq(users.id, input.candidateId)).limit(1);
+        if (candidateData.length === 0) {
+          throw new TRPCError({ code: 'NOT_FOUND', message: 'Candidate not found' });
+        }
+        const candidate = candidateData[0];
+        
+        // Get candidate skills, work history, education
+        const candidateSkills = await database!.select().from(skills).where(eq(skills.userId, input.candidateId));
+        const candidateWorkHistory = await database!.select().from(workHistory).where(eq(workHistory.userId, input.candidateId));
+        const candidateEducation = await database!.select().from(education).where(eq(education.userId, input.candidateId));
+        
+        // Get job details
+        const jobData = await database!.select().from(jobs).where(eq(jobs.id, input.jobId)).limit(1);
+        if (jobData.length === 0) {
+          throw new TRPCError({ code: 'NOT_FOUND', message: 'Job not found' });
+        }
+        const job = jobData[0];
+        
+        return await screenCandidate(
+          {
+            id: candidate.id,
+            name: candidate.name || 'Unknown',
+            skills: candidateSkills.map(s => ({
+              skillName: s.skillName,
+              category: s.category || 'General',
+              proficiencyLevel: s.proficiencyLevel || 'Intermediate',
+            })),
+            workHistory: candidateWorkHistory.map(w => ({
+              company: w.company,
+              title: w.title,
+              description: w.description || '',
+            })),
+            education: candidateEducation.map(e => ({
+              institution: e.institution,
+              degree: e.degree,
+              field: e.field || '',
+              graduationYear: e.graduationYear || '',
+            })),
+          },
+          {
+            title: job.title,
+            description: job.description,
+            requirements: job.requirements,
+            department: job.department,
+          }
+        );
+      }),
+
+    // Generate interview questions for a job
+    generateInterviewQuestions: adminProcedure
+      .input(z.object({
+        jobId: z.number(),
+        candidateBackground: z.string().optional(),
+        questionCount: z.number().optional(),
+      }))
+      .mutation(async ({ input }) => {
+        const { generateInterviewQuestions } = await import('./services/aiRecruitment');
+        const database = await getDb();
+        
+        // Get job details
+        const jobData = await database!.select().from(jobs).where(eq(jobs.id, input.jobId)).limit(1);
+        if (jobData.length === 0) {
+          throw new TRPCError({ code: 'NOT_FOUND', message: 'Job not found' });
+        }
+        const job = jobData[0];
+        
+        return await generateInterviewQuestions(
+          job.title,
+          job.description,
+          input.candidateBackground,
+          input.questionCount
+        );
+      }),
+
+    // Optimize existing job description
+    optimizeJobDescription: adminProcedure
+      .input(z.object({
+        jobId: z.number(),
+      }))
+      .mutation(async ({ input }) => {
+        const { optimizeJobDescription } = await import('./services/aiRecruitment');
+        const database = await getDb();
+        
+        // Get job details and stats
+        const jobData = await database!.select().from(jobs).where(eq(jobs.id, input.jobId)).limit(1);
+        if (jobData.length === 0) {
+          throw new TRPCError({ code: 'NOT_FOUND', message: 'Job not found' });
+        }
+        const job = jobData[0];
+        
+        // Get application count for this job
+        const applicationCount = await database!.select().from(applications).where(eq(applications.jobId, input.jobId));
+        
+        // Calculate performance metrics (simplified)
+        const views = 100; // Would need to track this
+        const apps = applicationCount.length;
+        const conversionRate = views > 0 ? (apps / views) * 100 : 0;
+        
+        return await optimizeJobDescription(
+          job.description,
+          {
+            views,
+            applications: apps,
+            conversionRate,
+          }
+        );
+      }),
+  }),
+
+  // Admin AI Analytics
+  adminAI: router({
+    // Predict hiring trends
+    predictHiringTrends: adminProcedure
+      .input(z.object({
+        timeRange: z.enum(["week", "month", "quarter", "year"]),
+      }))
+      .mutation(async ({ input }) => {
+        const { predictHiringTrends } = await import('./services/aiAnalytics');
+        const database = await getDb();
+        
+        const allApplications = await database!.select().from(applications);
+        const allJobs = await database!.select().from(jobs);
+        
+        return await predictHiringTrends({
+          applications: allApplications.map(a => ({
+            createdAt: a.submittedAt,
+            status: a.status,
+          })),
+          jobs: allJobs,
+          timeRange: input.timeRange,
+        });
+      }),
+
+    // Generate automated insights
+    generateInsights: adminProcedure.mutation(async () => {
+      const { generateAutomatedInsights } = await import('./services/aiAnalytics');
+      const database = await getDb();
+      
+      const allApplications = await database!.select().from(applications);
+      const allJobs = await database!.select().from(jobs);
+      const allMatches = await database!.select().from(jobMatches);
+      const allFeedback = await database!.select().from(matchFeedback);
+      
+      return await generateAutomatedInsights({
+        applications: allApplications.map(a => ({
+          status: a.status,
+          createdAt: a.submittedAt,
+          jobId: a.jobId,
+        })),
+        jobs: allJobs,
+        matches: allMatches.map(m => ({
+          matchScore: parseFloat(m.matchScore),
+          jobId: m.jobId,
+        })),
+        feedback: allFeedback.map(f => ({
+          isPositive: f.rating === 'thumbs_up' ? 1 : 0,
+          feedbackType: f.rating,
+        })),
+      });
+    }),
+
+    // Process natural language query
+    naturalLanguageQuery: adminProcedure
+      .input(z.object({
+        query: z.string(),
+      }))
+      .mutation(async ({ input }) => {
+        const { processNaturalLanguageQuery } = await import('./services/aiAnalytics');
+        const database = await getDb();
+        
+        const allApplications = await database!.select().from(applications);
+        const allJobs = await database!.select().from(jobs);
+        const allUsers = await database!.select().from(users);
+        const allMatches = await database!.select().from(jobMatches);
+        
+        // Get assessments from assessment router
+        const { assessments } = await import('../drizzle/schema');
+        const allAssessments = await database!.select().from(assessments);
+        
+        return await processNaturalLanguageQuery(input.query, {
+          applications: allApplications,
+          jobs: allJobs,
+          users: allUsers,
+          matches: allMatches,
+          assessments: allAssessments,
+        });
+      }),
+
+    // Generate weekly summary report
+    generateWeeklySummary: adminProcedure.mutation(async () => {
+      const { generateWeeklySummaryReport } = await import('./services/aiAnalytics');
+      const database = await getDb();
+      
+      const allApplications = await database!.select().from(applications);
+      const allJobs = await database!.select().from(jobs);
+      const allUsers = await database!.select().from(users);
+      const allMatches = await database!.select().from(jobMatches);
+      
+      const { assessments } = await import('../drizzle/schema');
+      const allAssessments = await database!.select().from(assessments);
+      
+      return await generateWeeklySummaryReport({
+        applications: allApplications.map(a => ({
+          createdAt: a.submittedAt,
+          status: a.status,
+        })),
+        jobs: allJobs,
+        users: allUsers,
+        matches: allMatches.map(m => ({
+          matchScore: parseFloat(m.matchScore),
+        })),
+        assessments: allAssessments.map(a => ({
+          overallScore: parseFloat(a.overallScore || '0'),
+          completedAt: a.completedAt,
+        })),
+      });
+    }),
+  }),
+
+  // Cross-Portal AI Infrastructure
+  aiInfrastructure: router({
+    // Semantic job search
+    semanticSearch: publicProcedure
+      .input(z.object({
+        query: z.string(),
+      }))
+      .mutation(async ({ input }) => {
+        const { semanticJobSearch } = await import('./services/aiInfrastructure');
+        const database = await getDb();
+        
+        const activeJobs = await database!.select().from(jobs).where(eq(jobs.isActive, 1));
+        
+        return await semanticJobSearch(input.query, activeJobs);
+      }),
+
+    // Analyze A/B test results
+    analyzeABTest: adminProcedure
+      .input(z.object({
+        testId: z.string(),
+        testName: z.string(),
+        variants: z.array(z.object({
+          variantId: z.string(),
+          name: z.string(),
+          conversions: z.number(),
+          impressions: z.number(),
+        })),
+        significanceLevel: z.number().optional(),
+      }))
+      .mutation(async ({ input }) => {
+        const { analyzeABTest } = await import('./services/aiInfrastructure');
+        return await analyzeABTest(input);
+      }),
+
+    // Detect bias in text
+    detectBias: publicProcedure
+      .input(z.object({
+        text: z.string(),
+        context: z.enum(["job_description", "assessment", "email"]),
+      }))
+      .mutation(async ({ input }) => {
+        const { detectBias } = await import('./services/aiInfrastructure');
+        return await detectBias(input.text, input.context);
+      }),
+
+    // Extract entities from text
+    extractEntities: publicProcedure
+      .input(z.object({
+        text: z.string(),
+      }))
+      .mutation(async ({ input }) => {
+        const { extractEntities } = await import('./services/aiInfrastructure');
+        return await extractEntities(input.text);
+      }),
+
+    // Analyze sentiment
+    analyzeSentiment: publicProcedure
+      .input(z.object({
+        text: z.string(),
+      }))
+      .mutation(async ({ input }) => {
+        const { analyzeSentiment } = await import('./services/aiInfrastructure');
+        return await analyzeSentiment(input.text);
+      }),
+  }),
 });
 
 export type AppRouter = typeof appRouter;

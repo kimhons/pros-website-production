@@ -49,9 +49,12 @@ import CandidateProfile from "./pages/CandidateProfile";
 import MyApplications from "./pages/MyApplications";
 import RecommendedJobs from "./pages/RecommendedJobs";
 import AICareerCoach from "./pages/AICareerCoach";
+import AIJobGenerator from "./pages/employer/AIJobGenerator";
+import AIInterviewQuestions from "./pages/employer/AIInterviewQuestions";
 import AdminMatchedCandidates from "./pages/admin/MatchedCandidates";
 import AdminEmailMonitoring from "./pages/admin/EmailMonitoring";
 import AdminFeedbackAnalytics from "./pages/admin/FeedbackAnalytics";
+import AdminAIAnalytics from "./pages/admin/AIAnalytics";
 
 function Router() {
   // make sure to consider if you need authentication for certain routes
@@ -78,12 +81,15 @@ function Router() {
       <Route path={"/employer/profile"} component={EmployerProfile} />
       <Route path={"/employer/jobs"} component={EmployerJobs} />
       <Route path={"/employer/jobs/new"} component={EmployerPostJob} />
+      <Route path={"/employer/ai/job-generator"} component={AIJobGenerator} />
+      <Route path={"/employer/ai/interview-questions"} component={AIInterviewQuestions} />
       <Route path={"/employer/jobs/edit/:id"} component={EmployerPostJob} />
       <Route path={"/admin"} component={AdminDashboard} />
       <Route path={"/admin/jobs"} component={AdminJobs} />
       <Route path={"/admin/jobs/:jobId/matches"} component={AdminMatchedCandidates} />
       <Route path={"/admin/email-monitoring"} component={AdminEmailMonitoring} />
       <Route path={"/admin/feedback-analytics"} component={AdminFeedbackAnalytics} />
+      <Route path={"/admin/ai-analytics"} component={AdminAIAnalytics} />
       <Route path={"/admin/applications"} component={AdminApplications} />
       <Route path={"/admin/contacts"} component={AdminContacts} />
       <Route path={"/admin/subscribers"} component={AdminSubscribers} />
