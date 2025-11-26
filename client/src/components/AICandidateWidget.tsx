@@ -31,12 +31,15 @@ export default function AICandidateWidget() {
   const [showComparison, setShowComparison] = useState(false);
   const [showSaveDialog, setShowSaveDialog] = useState(false);
   const [comparisonName, setComparisonName] = useState("");
+  const [selectedTemplateId, setSelectedTemplateId] = useState<number | null>(null);
   const { data: recommendations, isLoading, refetch, isRefetching } = trpc.employer.getAIRecommendations.useQuery(
     { limit },
     {
       refetchOnWindowFocus: false,
     }
   );
+  
+  const { data: templates } = trpc.employer.getTemplates.useQuery();
   
   const saveComparisonMutation = trpc.employer.saveComparison.useMutation({
     onSuccess: () => {
@@ -397,6 +400,30 @@ export default function AICandidateWidget() {
             Side-by-side comparison of {selectedCandidates.length} selected candidates
           </DialogDescription>
         </DialogHeader>
+
+        {/* Template Selector */}
+        {templates && templates.length > 0 && (
+          <div className="flex items-center gap-3 p-4 bg-muted/50 rounded-lg">
+            <label className="text-sm font-medium">Evaluation Template:</label>
+            <select
+              value={selectedTemplateId || ""}
+              onChange={(e) => setSelectedTemplateId(e.target.value ? parseInt(e.target.value) : null)}
+              className="flex-1 px-3 py-2 border rounded-md text-sm"
+            >
+              <option value="">Default Scoring</option>
+              {templates.map((template) => (
+                <option key={template.id} value={template.id}>
+                  {template.name} {template.isDefault === 1 && "(Default)"}
+                </option>
+              ))}
+            </select>
+            {selectedTemplateId && (
+              <Badge variant="secondary" className="text-xs">
+                Using Template Weights
+              </Badge>
+            )}
+          </div>
+        )}
 
         {(() => {
           const selectedData = recommendations?.filter(c => 

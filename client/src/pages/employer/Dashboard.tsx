@@ -263,6 +263,18 @@ export default function EmployerDashboard() {
                 </CardDescription>
               </CardHeader>
             </Card>
+
+            <Card className="hover:shadow-lg transition-shadow cursor-pointer border-teal-200 bg-gradient-to-br from-teal-50 to-white" onClick={() => setLocation("/employer/comparison-templates")}>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-teal-900">
+                  <TrendingUp className="h-5 w-5 text-teal-600" />
+                  Comparison Templates
+                </CardTitle>
+                <CardDescription>
+                  Create reusable evaluation criteria with weighted scoring
+                </CardDescription>
+              </CardHeader>
+            </Card>
           </div>
         </div>
 

@@ -54,6 +54,7 @@ import AIInterviewQuestions from "./pages/employer/AIInterviewQuestions";
 import SavedComparisons from "./pages/employer/SavedComparisons";
 import SharedComparison from "./pages/SharedComparison";
 import ComparisonAnalytics from "./pages/employer/ComparisonAnalytics";
+import ComparisonTemplates from "./pages/employer/ComparisonTemplates";
 import AdminMatchedCandidates from "./pages/admin/MatchedCandidates";
 import AdminEmailMonitoring from "./pages/admin/EmailMonitoring";
 import AdminFeedbackAnalytics from "./pages/admin/FeedbackAnalytics";
@@ -89,6 +90,7 @@ function Router() {
       <Route path={"/employer/ai/interview-questions"} component={AIInterviewQuestions} />
       <Route path={"/employer/saved-comparisons"} component={SavedComparisons} />
       <Route path={"/employer/comparison-analytics"} component={ComparisonAnalytics} />
+      <Route path={"/employer/comparison-templates"} component={ComparisonTemplates} />
       <Route path={"/employer/jobs/edit/:id"} component={EmployerPostJob} />
       <Route path={"/admin"} component={AdminDashboard} />
       <Route path={"/admin/jobs"} component={AdminJobs} />

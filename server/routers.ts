@@ -2435,9 +2435,146 @@ export const appRouter = router({
         return { success: true };
       }),
 
+       // Protected: Create comparison template
+    createTemplate: protectedProcedure
+      .input(z.object({
+        name: z.string(),
+        description: z.string().optional(),
+        criteria: z.array(z.object({
+          name: z.string(),
+          weight: z.number().min(0).max(100),
+          description: z.string().optional(),
+        })),
+        isDefault: z.boolean().optional(),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        const company = await db.getCompanyByUserId(ctx.user.id);
+        if (!company) {
+          throw new TRPCError({ code: 'NOT_FOUND', message: 'Company not found' });
+        }
+        
+        await db.createComparisonTemplate({
+          employerId: company.id,
+          name: input.name,
+          description: input.description,
+          criteria: JSON.stringify(input.criteria),
+          isDefault: input.isDefault ? 1 : 0,
+        });
+        
+        return { success: true };
+      }),
+
+    // Protected: Get all templates
+    getTemplates: protectedProcedure.query(async ({ ctx }) => {
+      const company = await db.getCompanyByUserId(ctx.user.id);
+      if (!company) return [];
+      
+      const templates = await db.getComparisonTemplatesByEmployerId(company.id);
+      return templates.map(t => ({
+        ...t,
+        criteria: JSON.parse(t.criteria),
+      }));
+    }),
+
+    // Protected: Get single template
+    getTemplate: protectedProcedure
+      .input(z.object({ id: z.number() }))
+      .query(async ({ ctx, input }) => {
+        const template = await db.getComparisonTemplateById(input.id);
+        if (!template) {
+          throw new TRPCError({ code: 'NOT_FOUND', message: 'Template not found' });
+        }
+        
+        const company = await db.getCompanyByUserId(ctx.user.id);
+        if (!company || template.employerId !== company.id) {
+          throw new TRPCError({ code: 'FORBIDDEN', message: 'Not authorized' });
+        }
+        
+        return {
+          ...template,
+          criteria: JSON.parse(template.criteria),
+        };
+      }),
+
+    // Protected: Update template
+    updateTemplate: protectedProcedure
+      .input(z.object({
+        id: z.number(),
+        name: z.string().optional(),
+        description: z.string().optional(),
+        criteria: z.array(z.object({
+          name: z.string(),
+          weight: z.number().min(0).max(100),
+          description: z.string().optional(),
+        })).optional(),
+        isDefault: z.boolean().optional(),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        const template = await db.getComparisonTemplateById(input.id);
+        if (!template) {
+          throw new TRPCError({ code: 'NOT_FOUND', message: 'Template not found' });
+        }
+        
+        const company = await db.getCompanyByUserId(ctx.user.id);
+        if (!company || template.employerId !== company.id) {
+          throw new TRPCError({ code: 'FORBIDDEN', message: 'Not authorized' });
+        }
+        
+        const updates: any = {};
+        if (input.name) updates.name = input.name;
+        if (input.description !== undefined) updates.description = input.description;
+        if (input.criteria) updates.criteria = JSON.stringify(input.criteria);
+        if (input.isDefault !== undefined) updates.isDefault = input.isDefault ? 1 : 0;
+        
+        await db.updateComparisonTemplate(input.id, updates);
+        return { success: true };
+      }),
+
+    // Protected: Delete template
+    deleteTemplate: protectedProcedure
+      .input(z.object({ id: z.number() }))
+      .mutation(async ({ ctx, input }) => {
+        const template = await db.getComparisonTemplateById(input.id);
+        if (!template) {
+          throw new TRPCError({ code: 'NOT_FOUND', message: 'Template not found' });
+        }
+        
+        const company = await db.getCompanyByUserId(ctx.user.id);
+        if (!company || template.employerId !== company.id) {
+          throw new TRPCError({ code: 'FORBIDDEN', message: 'Not authorized' });
+        }
+        
+        await db.deleteComparisonTemplate(input.id);
+        return { success: true };
+      }),
+
+    // Protected: Duplicate template
+    duplicateTemplate: protectedProcedure
+      .input(z.object({ id: z.number() }))
+      .mutation(async ({ ctx, input }) => {
+        const template = await db.getComparisonTemplateById(input.id);
+        if (!template) {
+          throw new TRPCError({ code: 'NOT_FOUND', message: 'Template not found' });
+        }
+        
+        const company = await db.getCompanyByUserId(ctx.user.id);
+        if (!company || template.employerId !== company.id) {
+          throw new TRPCError({ code: 'FORBIDDEN', message: 'Not authorized' });
+        }
+        
+        await db.createComparisonTemplate({
+          employerId: company.id,
+          name: `${template.name} (Copy)`,
+          description: template.description || undefined,
+          criteria: template.criteria,
+          isDefault: 0,
+        });
+        
+        return { success: true };
+      }),
+
     // Protected: Get comparison analytics
-    getComparisonAnalytics: protectedProcedure
-      .query(async ({ ctx }) => {
+    getComparisonAnalytics: protectedProcedure.query(async ({ ctx }) => {
         const company = await db.getCompanyByUserId(ctx.user.id);
         if (!company) {
           throw new Error("Company not found");

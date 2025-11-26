@@ -642,3 +642,21 @@ export const comparisonNotes = mysqlTable("comparisonNotes", {
 
 export type ComparisonNote = typeof comparisonNotes.$inferSelect;
 export type InsertComparisonNote = typeof comparisonNotes.$inferInsert;
+
+/**
+ * Comparison Templates - Reusable evaluation criteria with weighted scoring
+ */
+export const comparisonTemplates = mysqlTable("comparisonTemplates", {
+  id: int("id").autoincrement().primaryKey(),
+  employerId: int("employerId").notNull(), // Foreign key to companies table
+  name: varchar("name", { length: 255 }).notNull(), // Template name
+  description: text("description"), // Optional description
+  criteria: text("criteria").notNull(), // JSON: [{ name, weight, description }]
+  isDefault: int("isDefault").default(0).notNull(), // 1 = default template for this employer
+  usageCount: int("usageCount").default(0).notNull(), // Track how many times used
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type ComparisonTemplate = typeof comparisonTemplates.$inferSelect;
+export type InsertComparisonTemplate = typeof comparisonTemplates.$inferInsert;

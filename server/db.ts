@@ -1,6 +1,6 @@
 import { eq, desc, and, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { InsertUser, users, savedComparisons, InsertSavedComparison, sharedComparisons, InsertSharedComparison, comparisonNotes, InsertComparisonNote, jobs, applications, contacts, InsertJob, InsertApplication, InsertContact, protocols, protocolFavorites, InsertProtocol, InsertProtocolFavorite, blogPosts, InsertBlogPost, notifications, InsertNotification, companies, InsertCompany } from "../drizzle/schema";
+import { InsertUser, users, savedComparisons, InsertSavedComparison, sharedComparisons, InsertSharedComparison, comparisonNotes, InsertComparisonNote, comparisonTemplates, InsertComparisonTemplate, jobs, applications, contacts, InsertJob, InsertApplication, InsertContact, protocols, protocolFavorites, InsertProtocol, InsertProtocolFavorite, blogPosts, InsertBlogPost, notifications, InsertNotification, companies, InsertCompany } from "../drizzle/schema";
 import { ENV } from './_core/env';
 
 let _db: ReturnType<typeof drizzle> | null = null;
@@ -794,4 +794,131 @@ export async function deleteComparisonNote(id: number) {
   if (!db) throw new Error("Database not available");
   
   await db.delete(comparisonNotes).where(eq(comparisonNotes.id, id));
+}
+
+
+// ============================================================================
+// Comparison Templates
+// ============================================================================
+
+export async function createComparisonTemplate(template: {
+  employerId: number;
+  name: string;
+  description?: string;
+  criteria: string; // JSON string
+  isDefault?: number;
+}) {
+  const database = await getDb();
+  if (!database) throw new Error("Database not available");
+  
+  const { comparisonTemplates } = await import("../drizzle/schema");
+  
+  // If setting as default, unset other defaults for this employer
+  if (template.isDefault === 1) {
+    await database
+      .update(comparisonTemplates)
+      .set({ isDefault: 0 })
+      .where(eq(comparisonTemplates.employerId, template.employerId));
+  }
+  
+  const result = await database.insert(comparisonTemplates).values(template);
+  return result;
+}
+
+export async function getComparisonTemplatesByEmployerId(employerId: number) {
+  const database = await getDb();
+  if (!database) return [];
+  
+  const { comparisonTemplates } = await import("../drizzle/schema");
+  return await database
+    .select()
+    .from(comparisonTemplates)
+    .where(eq(comparisonTemplates.employerId, employerId))
+    .orderBy(desc(comparisonTemplates.isDefault), desc(comparisonTemplates.usageCount));
+}
+
+export async function getComparisonTemplateById(id: number) {
+  const database = await getDb();
+  if (!database) return undefined;
+  
+  const { comparisonTemplates } = await import("../drizzle/schema");
+  const result = await database
+    .select()
+    .from(comparisonTemplates)
+    .where(eq(comparisonTemplates.id, id))
+    .limit(1);
+  
+  return result[0];
+}
+
+export async function updateComparisonTemplate(
+  id: number,
+  updates: {
+    name?: string;
+    description?: string;
+    criteria?: string;
+    isDefault?: number;
+  }
+) {
+  const database = await getDb();
+  if (!database) throw new Error("Database not available");
+  
+  const { comparisonTemplates } = await import("../drizzle/schema");
+  
+  // If setting as default, get template to find employerId
+  if (updates.isDefault === 1) {
+    const template = await getComparisonTemplateById(id);
+    if (template) {
+      await database
+        .update(comparisonTemplates)
+        .set({ isDefault: 0 })
+        .where(eq(comparisonTemplates.employerId, template.employerId));
+    }
+  }
+  
+  await database
+    .update(comparisonTemplates)
+    .set(updates)
+    .where(eq(comparisonTemplates.id, id));
+}
+
+export async function deleteComparisonTemplate(id: number) {
+  const database = await getDb();
+  if (!database) throw new Error("Database not available");
+  
+  const { comparisonTemplates } = await import("../drizzle/schema");
+  await database.delete(comparisonTemplates).where(eq(comparisonTemplates.id, id));
+}
+
+export async function incrementTemplateUsageCount(id: number) {
+  const database = await getDb();
+  if (!database) return;
+  
+  const { comparisonTemplates } = await import("../drizzle/schema");
+  const template = await getComparisonTemplateById(id);
+  if (template) {
+    await database
+      .update(comparisonTemplates)
+      .set({ usageCount: (template.usageCount || 0) + 1 })
+      .where(eq(comparisonTemplates.id, id));
+  }
+}
+
+export async function getDefaultTemplate(employerId: number) {
+  const database = await getDb();
+  if (!database) return undefined;
+  
+  const { comparisonTemplates } = await import("../drizzle/schema");
+  const result = await database
+    .select()
+    .from(comparisonTemplates)
+    .where(
+      and(
+        eq(comparisonTemplates.employerId, employerId),
+        eq(comparisonTemplates.isDefault, 1)
+      )
+    )
+    .limit(1);
+  
+  return result[0];
 }

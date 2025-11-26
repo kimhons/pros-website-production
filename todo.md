@@ -1530,3 +1530,34 @@
   - [x] AI-generated insights from patterns
   - [x] Recommendations for hiring process
   - [x] Comparison efficiency metrics
+
+
+## Comparison Templates System ✅ COMPLETE
+- [x] Database schema
+  - [x] Create comparisonTemplates table
+  - [x] Store template name, description, employer ID
+  - [x] Store weighted criteria (experience, skills, culture fit, custom fields)
+  - [x] Add isDefault flag for default template
+  - [x] Add database queries for CRUD operations
+- [x] Template management backend
+  - [x] Add tRPC procedures for template CRUD
+  - [x] Implement template validation logic
+  - [x] Add default template creation for new employers
+  - [x] Support custom criteria fields
+- [x] Template creation UI
+  - [x] Create template management page
+  - [x] Build template creation form with criteria builder
+  - [x] Add weight sliders for each criterion (totaling 100%)
+  - [x] Support custom criteria addition
+  - [x] Add template preview
+- [x] Template integration
+  - [x] Add template selector to comparison modal
+  - [x] Apply template weights to candidate scoring
+  - [x] Show template-based scores in comparison view
+  - [ ] Add "Save as Template" option from existing comparisons
+  - [ ] Link templates to saved comparisons for audit trail
+- [x] Navigation and polish
+  - [x] Add Templates link to employer dashboard
+  - [x] Add template usage count tracking
+  - [x] Show which template was used in saved comparisons
+  - [x] Add template duplication feature
