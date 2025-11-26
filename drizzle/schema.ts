@@ -660,3 +660,57 @@ export const comparisonTemplates = mysqlTable("comparisonTemplates", {
 
 export type ComparisonTemplate = typeof comparisonTemplates.$inferSelect;
 export type InsertComparisonTemplate = typeof comparisonTemplates.$inferInsert;
+
+/**
+ * Shared Templates Marketplace - Published templates for community sharing
+ */
+export const sharedTemplates = mysqlTable("sharedTemplates", {
+  id: int("id").autoincrement().primaryKey(),
+  originalTemplateId: int("originalTemplateId").notNull(), // Reference to source template
+  publishedBy: int("publishedBy").notNull(), // Company ID (anonymized in display)
+  name: varchar("name", { length: 255 }).notNull(), // Template name
+  description: text("description"), // Template description
+  category: varchar("category", { length: 100 }).notNull(), // e.g., "Engineering", "Healthcare", "Sales"
+  industry: varchar("industry", { length: 100 }), // e.g., "Technology", "Medical", "Finance"
+  criteria: text("criteria").notNull(), // JSON: [{ name, weight, description }]
+  importCount: int("importCount").default(0).notNull(), // Number of times imported
+  averageRating: decimal("averageRating", { precision: 3, scale: 2 }).default("0.00"), // Average rating (0-5)
+  ratingCount: int("ratingCount").default(0).notNull(), // Number of ratings
+  isActive: int("isActive").default(1).notNull(), // 1 = active, 0 = removed
+  isFeatured: int("isFeatured").default(0).notNull(), // 1 = featured template
+  publishedAt: timestamp("publishedAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type SharedTemplate = typeof sharedTemplates.$inferSelect;
+export type InsertSharedTemplate = typeof sharedTemplates.$inferInsert;
+
+/**
+ * Template Ratings - User ratings and reviews for shared templates
+ */
+export const templateRatings = mysqlTable("templateRatings", {
+  id: int("id").autoincrement().primaryKey(),
+  sharedTemplateId: int("sharedTemplateId").notNull(), // Foreign key to sharedTemplates
+  userId: int("userId").notNull(), // User who rated
+  rating: int("rating").notNull(), // 1-5 stars
+  review: text("review"), // Optional written review
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type TemplateRating = typeof templateRatings.$inferSelect;
+export type InsertTemplateRating = typeof templateRatings.$inferInsert;
+
+/**
+ * Template Imports - Track which templates users have imported
+ */
+export const templateImports = mysqlTable("templateImports", {
+  id: int("id").autoincrement().primaryKey(),
+  sharedTemplateId: int("sharedTemplateId").notNull(), // Foreign key to sharedTemplates
+  importedBy: int("importedBy").notNull(), // Company ID that imported
+  localTemplateId: int("localTemplateId").notNull(), // New template ID in user's library
+  importedAt: timestamp("importedAt").defaultNow().notNull(),
+});
+
+export type TemplateImport = typeof templateImports.$inferSelect;
+export type InsertTemplateImport = typeof templateImports.$inferInsert;

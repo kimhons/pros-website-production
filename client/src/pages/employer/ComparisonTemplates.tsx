@@ -6,7 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Slider } from "@/components/ui/slider";
 import { trpc } from "@/lib/trpc";
-import { Plus, Edit, Trash2, Copy, Star, TrendingUp } from "lucide-react";
+import { Plus, Edit, Trash2, Copy, Star, TrendingUp, Share2, Globe } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -20,7 +20,10 @@ interface Criterion {
 export default function ComparisonTemplates() {
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [editDialogOpen, setEditDialogOpen] = useState(false);
+  const [publishDialogOpen, setPublishDialogOpen] = useState(false);
   const [selectedTemplate, setSelectedTemplate] = useState<any>(null);
+  const [publishCategory, setPublishCategory] = useState("");
+  const [publishIndustry, setPublishIndustry] = useState("");
   
   const [templateName, setTemplateName] = useState("");
   const [templateDescription, setTemplateDescription] = useState("");
@@ -37,6 +40,7 @@ export default function ComparisonTemplates() {
   const updateTemplate = trpc.employer.updateTemplate.useMutation();
   const deleteTemplate = trpc.employer.deleteTemplate.useMutation();
   const duplicateTemplate = trpc.employer.duplicateTemplate.useMutation();
+  const publishTemplate = trpc.marketplace.publishTemplate.useMutation();
 
   const totalWeight = criteria.reduce((sum, c) => sum + c.weight, 0);
   const isWeightValid = totalWeight === 100;
@@ -119,6 +123,32 @@ export default function ComparisonTemplates() {
       refetch();
     } catch (error) {
       toast.error("Failed to duplicate template");
+    }
+  };
+
+  const openPublishDialog = (template: any) => {
+    setSelectedTemplate(template);
+    setPublishCategory("");
+    setPublishIndustry("");
+    setPublishDialogOpen(true);
+  };
+
+  const handlePublishTemplate = async () => {
+    if (!publishCategory) {
+      toast.error("Please select a category");
+      return;
+    }
+
+    try {
+      await publishTemplate.mutateAsync({
+        templateId: selectedTemplate.id,
+        category: publishCategory,
+        industry: publishIndustry || undefined,
+      });
+      toast.success("Template published to marketplace!");
+      setPublishDialogOpen(false);
+    } catch (error: any) {
+      toast.error(error.message || "Failed to publish template");
     }
   };
 
@@ -228,7 +258,16 @@ export default function ComparisonTemplates() {
                   <span>Used {template.usageCount || 0} times</span>
                 </div>
 
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => openPublishDialog(template)}
+                    className="text-blue-600 hover:text-blue-700"
+                  >
+                    <Share2 className="h-3 w-3 mr-1" />
+                    Publish
+                  </Button>
                   <Button
                     variant="outline"
                     size="sm"
@@ -506,6 +545,78 @@ export default function ComparisonTemplates() {
             </Button>
             <Button onClick={handleUpdateTemplate} disabled={!isWeightValid || updateTemplate.isPending}>
               {updateTemplate.isPending ? "Saving..." : "Save Changes"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Publish Dialog */}
+      <Dialog open={publishDialogOpen} onOpenChange={setPublishDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Globe className="h-5 w-5" />
+              Publish to Marketplace
+            </DialogTitle>
+            <DialogDescription>
+              Share this template with the community. Your company information will be anonymized.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 py-4">
+            <div>
+              <Label htmlFor="publish-category">Category *</Label>
+              <select
+                id="publish-category"
+                value={publishCategory}
+                onChange={(e) => setPublishCategory(e.target.value)}
+                className="w-full px-3 py-2 border rounded-md mt-1"
+              >
+                <option value="">Select a category</option>
+                <option value="Engineering">Engineering</option>
+                <option value="Healthcare">Healthcare</option>
+                <option value="Sales">Sales</option>
+                <option value="Marketing">Marketing</option>
+                <option value="Finance">Finance</option>
+                <option value="Operations">Operations</option>
+                <option value="Customer Service">Customer Service</option>
+                <option value="Technology">Technology</option>
+              </select>
+            </div>
+
+            <div>
+              <Label htmlFor="publish-industry">Industry (Optional)</Label>
+              <select
+                id="publish-industry"
+                value={publishIndustry}
+                onChange={(e) => setPublishIndustry(e.target.value)}
+                className="w-full px-3 py-2 border rounded-md mt-1"
+              >
+                <option value="">Select an industry</option>
+                <option value="Technology">Technology</option>
+                <option value="Healthcare">Healthcare</option>
+                <option value="Finance">Finance</option>
+                <option value="Manufacturing">Manufacturing</option>
+                <option value="Retail">Retail</option>
+                <option value="Education">Education</option>
+                <option value="Government">Government</option>
+              </select>
+            </div>
+
+            <div className="p-4 bg-blue-50 border border-blue-200 rounded-md">
+              <p className="text-sm text-blue-800">
+                <strong>Note:</strong> Once published, other employers can discover and import your template.
+                Your company name will not be visible to maintain privacy.
+              </p>
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPublishDialogOpen(false)}>
+              Cancel
+            </Button>
+            <Button onClick={handlePublishTemplate} disabled={publishTemplate.isPending}>
+              {publishTemplate.isPending ? "Publishing..." : "Publish Template"}
             </Button>
           </DialogFooter>
         </DialogContent>

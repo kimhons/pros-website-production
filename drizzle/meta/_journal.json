@@ -218,6 +218,13 @@
       "when": 1764195462349,
       "tag": "0030_acoustic_victor_mancha",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "5",
+      "when": 1764196689011,
+      "tag": "0031_first_shaman",
+      "breakpoints": true
     }
   ]
 }

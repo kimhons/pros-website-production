@@ -3,7 +3,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { useLocation } from "wouter";
 import { trpc } from "@/lib/trpc";
-import { Briefcase, Users, FileText, TrendingUp, Plus, Eye, Building2, Sparkles, FileQuestion, UserCheck, Folder, BarChart3 } from "lucide-react";
+import { Briefcase, Users, FileText, TrendingUp, Plus, Eye, Building2, Sparkles, FileQuestion, UserCheck, Folder, BarChart3, Store } from "lucide-react";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { formatDistanceToNow } from "date-fns";
 import AICandidateWidget from "@/components/AICandidateWidget";
@@ -272,6 +272,18 @@ export default function EmployerDashboard() {
                 </CardTitle>
                 <CardDescription>
                   Create reusable evaluation criteria with weighted scoring
+                </CardDescription>
+              </CardHeader>
+            </Card>
+
+            <Card className="hover:shadow-lg transition-shadow cursor-pointer border-indigo-200 bg-gradient-to-br from-indigo-50 to-white" onClick={() => setLocation("/employer/template-marketplace")}>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-indigo-900">
+                  <Store className="h-5 w-5 text-indigo-600" />
+                  Template Marketplace
+                </CardTitle>
+                <CardDescription>
+                  Discover and import proven evaluation frameworks from the community
                 </CardDescription>
               </CardHeader>
             </Card>

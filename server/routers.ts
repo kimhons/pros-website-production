@@ -3114,6 +3114,149 @@ export const appRouter = router({
         return await analyzeSentiment(input.text);
       }),
   }),
+
+  // Template Marketplace
+  marketplace: router({
+    // Public: Get all marketplace templates with filters
+    getTemplates: publicProcedure
+      .input(z.object({
+        category: z.string().optional(),
+        industry: z.string().optional(),
+        search: z.string().optional(),
+        sortBy: z.enum(["popular", "recent", "rating"]).optional(),
+      }).optional())
+      .query(async ({ input }) => {
+        return await db.getMarketplaceTemplates(input || {});
+      }),
+
+    // Public: Get featured templates
+    getFeaturedTemplates: publicProcedure
+      .query(async () => {
+        return await db.getFeaturedTemplates(6);
+      }),
+
+    // Public: Get template by ID
+    getTemplate: publicProcedure
+      .input(z.object({ id: z.number() }))
+      .query(async ({ input }) => {
+        return await db.getSharedTemplateById(input.id);
+      }),
+
+    // Public: Get template ratings
+    getTemplateRatings: publicProcedure
+      .input(z.object({ sharedTemplateId: z.number() }))
+      .query(async ({ input }) => {
+        return await db.getTemplateRatings(input.sharedTemplateId);
+      }),
+
+    // Protected: Publish template to marketplace
+    publishTemplate: protectedProcedure
+      .input(z.object({
+        templateId: z.number(),
+        category: z.string(),
+        industry: z.string().optional(),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        const company = await db.getCompanyByUserId(ctx.user.id);
+        if (!company) {
+          throw new TRPCError({ code: 'FORBIDDEN', message: 'Company not found' });
+        }
+
+        const template = await db.getComparisonTemplateById(input.templateId);
+        if (!template || template.employerId !== company.id) {
+          throw new TRPCError({ code: 'FORBIDDEN', message: 'Not authorized' });
+        }
+
+        await db.publishTemplateToMarketplace({
+          originalTemplateId: input.templateId,
+          publishedBy: company.id,
+          name: template.name,
+          description: template.description || undefined,
+          category: input.category,
+          industry: input.industry,
+          criteria: template.criteria,
+        });
+
+        return { success: true };
+      }),
+
+    // Protected: Import template from marketplace
+    importTemplate: protectedProcedure
+      .input(z.object({ sharedTemplateId: z.number() }))
+      .mutation(async ({ ctx, input }) => {
+        const company = await db.getCompanyByUserId(ctx.user.id);
+        if (!company) {
+          throw new TRPCError({ code: 'FORBIDDEN', message: 'Company not found' });
+        }
+
+        // Check if already imported
+        const alreadyImported = await db.hasImportedTemplate(input.sharedTemplateId, company.id);
+        if (alreadyImported) {
+          throw new TRPCError({ code: 'BAD_REQUEST', message: 'Template already imported' });
+        }
+
+        const sharedTemplate = await db.getSharedTemplateById(input.sharedTemplateId);
+        if (!sharedTemplate) {
+          throw new TRPCError({ code: 'NOT_FOUND', message: 'Template not found' });
+        }
+
+        // Create local copy
+        await db.createComparisonTemplate({
+          employerId: company.id,
+          name: `${sharedTemplate.name} (Imported)`,
+          description: sharedTemplate.description || undefined,
+          criteria: sharedTemplate.criteria,
+          isDefault: 0,
+        });
+
+        // Get the newly created template ID
+        const templates = await db.getComparisonTemplatesByEmployerId(company.id);
+        const newTemplate = templates[templates.length - 1];
+
+        // Record import
+        await db.recordTemplateImport({
+          sharedTemplateId: input.sharedTemplateId,
+          importedBy: company.id,
+          localTemplateId: newTemplate.id,
+        });
+
+        return { success: true, templateId: newTemplate.id };
+      }),
+
+    // Protected: Rate template
+    rateTemplate: protectedProcedure
+      .input(z.object({
+        sharedTemplateId: z.number(),
+        rating: z.number().min(1).max(5),
+        review: z.string().optional(),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        await db.addTemplateRating({
+          sharedTemplateId: input.sharedTemplateId,
+          userId: ctx.user.id,
+          rating: input.rating,
+          review: input.review,
+        });
+
+        return { success: true };
+      }),
+
+    // Protected: Get user's rating for template
+    getMyRating: protectedProcedure
+      .input(z.object({ sharedTemplateId: z.number() }))
+      .query(async ({ ctx, input }) => {
+        return await db.getUserRatingForTemplate(input.sharedTemplateId, ctx.user.id);
+      }),
+
+    // Protected: Check if template is imported
+    hasImported: protectedProcedure
+      .input(z.object({ sharedTemplateId: z.number() }))
+      .query(async ({ ctx, input }) => {
+        const company = await db.getCompanyByUserId(ctx.user.id);
+        if (!company) return false;
+        return await db.hasImportedTemplate(input.sharedTemplateId, company.id);
+      }),
+  }),
 });
 
 export type AppRouter = typeof appRouter;

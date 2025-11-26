@@ -1,6 +1,6 @@
 import { eq, desc, and, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { InsertUser, users, savedComparisons, InsertSavedComparison, sharedComparisons, InsertSharedComparison, comparisonNotes, InsertComparisonNote, comparisonTemplates, InsertComparisonTemplate, jobs, applications, contacts, InsertJob, InsertApplication, InsertContact, protocols, protocolFavorites, InsertProtocol, InsertProtocolFavorite, blogPosts, InsertBlogPost, notifications, InsertNotification, companies, InsertCompany } from "../drizzle/schema";
+import { InsertUser, users, savedComparisons, InsertSavedComparison, sharedComparisons, InsertSharedComparison, comparisonNotes, InsertComparisonNote, comparisonTemplates, InsertComparisonTemplate, sharedTemplates, InsertSharedTemplate, templateRatings, InsertTemplateRating, templateImports, InsertTemplateImport, jobs, applications, contacts, InsertJob, InsertApplication, InsertContact, protocols, protocolFavorites, InsertProtocol, InsertProtocolFavorite, blogPosts, InsertBlogPost, notifications, InsertNotification, companies, InsertCompany } from "../drizzle/schema";
 import { ENV } from './_core/env';
 
 let _db: ReturnType<typeof drizzle> | null = null;
@@ -921,4 +921,241 @@ export async function getDefaultTemplate(employerId: number) {
     .limit(1);
   
   return result[0];
+}
+
+
+// ============================================================================
+// Template Marketplace
+// ============================================================================
+
+export async function publishTemplateToMarketplace(data: {
+  originalTemplateId: number;
+  publishedBy: number;
+  name: string;
+  description?: string;
+  category: string;
+  industry?: string;
+  criteria: string;
+}) {
+  const database = await getDb();
+  if (!database) throw new Error("Database not available");
+  
+  const { sharedTemplates } = await import("../drizzle/schema");
+  const result = await database.insert(sharedTemplates).values(data);
+  return result;
+}
+
+export async function getMarketplaceTemplates(filters?: {
+  category?: string;
+  industry?: string;
+  search?: string;
+  sortBy?: "popular" | "recent" | "rating";
+}) {
+  const database = await getDb();
+  if (!database) return [];
+  
+  const { sharedTemplates } = await import("../drizzle/schema");
+  
+  // Execute query with appropriate sorting
+  let results;
+  if (filters?.sortBy === "popular") {
+    results = await database
+      .select()
+      .from(sharedTemplates)
+      .where(eq(sharedTemplates.isActive, 1))
+      .orderBy(desc(sharedTemplates.importCount));
+  } else if (filters?.sortBy === "rating") {
+    results = await database
+      .select()
+      .from(sharedTemplates)
+      .where(eq(sharedTemplates.isActive, 1))
+      .orderBy(desc(sharedTemplates.averageRating));
+  } else {
+    results = await database
+      .select()
+      .from(sharedTemplates)
+      .where(eq(sharedTemplates.isActive, 1))
+      .orderBy(desc(sharedTemplates.publishedAt));
+  }
+  
+  // Apply client-side filters (category, industry, search)
+  let filtered = results;
+  
+  if (filters?.category) {
+    filtered = filtered.filter(t => t.category === filters.category);
+  }
+  
+  if (filters?.industry) {
+    filtered = filtered.filter(t => t.industry === filters.industry);
+  }
+  
+  if (filters?.search) {
+    const searchLower = filters.search.toLowerCase();
+    filtered = filtered.filter(t =>
+      t.name.toLowerCase().includes(searchLower) ||
+      (t.description && t.description.toLowerCase().includes(searchLower))
+    );
+  }
+  
+  return filtered;
+}
+
+export async function getSharedTemplateById(id: number) {
+  const database = await getDb();
+  if (!database) return undefined;
+  
+  const { sharedTemplates } = await import("../drizzle/schema");
+  const result = await database
+    .select()
+    .from(sharedTemplates)
+    .where(eq(sharedTemplates.id, id))
+    .limit(1);
+  
+  return result[0];
+}
+
+export async function incrementTemplateImportCount(id: number) {
+  const database = await getDb();
+  if (!database) return;
+  
+  const { sharedTemplates } = await import("../drizzle/schema");
+  const template = await getSharedTemplateById(id);
+  if (template) {
+    await database
+      .update(sharedTemplates)
+      .set({ importCount: (template.importCount || 0) + 1 })
+      .where(eq(sharedTemplates.id, id));
+  }
+}
+
+export async function recordTemplateImport(data: {
+  sharedTemplateId: number;
+  importedBy: number;
+  localTemplateId: number;
+}) {
+  const database = await getDb();
+  if (!database) throw new Error("Database not available");
+  
+  const { templateImports } = await import("../drizzle/schema");
+  await database.insert(templateImports).values(data);
+  await incrementTemplateImportCount(data.sharedTemplateId);
+}
+
+export async function hasImportedTemplate(sharedTemplateId: number, companyId: number) {
+  const database = await getDb();
+  if (!database) return false;
+  
+  const { templateImports } = await import("../drizzle/schema");
+  const result = await database
+    .select()
+    .from(templateImports)
+    .where(
+      and(
+        eq(templateImports.sharedTemplateId, sharedTemplateId),
+        eq(templateImports.importedBy, companyId)
+      )
+    )
+    .limit(1);
+  
+  return result.length > 0;
+}
+
+export async function addTemplateRating(data: {
+  sharedTemplateId: number;
+  userId: number;
+  rating: number;
+  review?: string;
+}) {
+  const database = await getDb();
+  if (!database) throw new Error("Database not available");
+  
+  const { templateRatings, sharedTemplates } = await import("../drizzle/schema");
+  
+  // Check if user already rated
+  const existing = await database
+    .select()
+    .from(templateRatings)
+    .where(
+      and(
+        eq(templateRatings.sharedTemplateId, data.sharedTemplateId),
+        eq(templateRatings.userId, data.userId)
+      )
+    )
+    .limit(1);
+  
+  if (existing.length > 0) {
+    // Update existing rating
+    await database
+      .update(templateRatings)
+      .set({ rating: data.rating, review: data.review })
+      .where(eq(templateRatings.id, existing[0].id));
+  } else {
+    // Insert new rating
+    await database.insert(templateRatings).values(data);
+  }
+  
+  // Recalculate average rating
+  const allRatings = await database
+    .select()
+    .from(templateRatings)
+    .where(eq(templateRatings.sharedTemplateId, data.sharedTemplateId));
+  
+  const avgRating = allRatings.reduce((sum, r) => sum + r.rating, 0) / allRatings.length;
+  
+  await database
+    .update(sharedTemplates)
+    .set({
+      averageRating: avgRating.toFixed(2),
+      ratingCount: allRatings.length,
+    })
+    .where(eq(sharedTemplates.id, data.sharedTemplateId));
+}
+
+export async function getTemplateRatings(sharedTemplateId: number) {
+  const database = await getDb();
+  if (!database) return [];
+  
+  const { templateRatings } = await import("../drizzle/schema");
+  return await database
+    .select()
+    .from(templateRatings)
+    .where(eq(templateRatings.sharedTemplateId, sharedTemplateId))
+    .orderBy(desc(templateRatings.createdAt));
+}
+
+export async function getUserRatingForTemplate(sharedTemplateId: number, userId: number) {
+  const database = await getDb();
+  if (!database) return undefined;
+  
+  const { templateRatings } = await import("../drizzle/schema");
+  const result = await database
+    .select()
+    .from(templateRatings)
+    .where(
+      and(
+        eq(templateRatings.sharedTemplateId, sharedTemplateId),
+        eq(templateRatings.userId, userId)
+      )
+    )
+    .limit(1);
+  
+  return result[0];
+}
+
+export async function getFeaturedTemplates(limit: number = 6) {
+  const database = await getDb();
+  if (!database) return [];
+  
+  const { sharedTemplates } = await import("../drizzle/schema");
+  return await database
+    .select()
+    .from(sharedTemplates)
+    .where(
+      and(
+        eq(sharedTemplates.isActive, 1),
+        eq(sharedTemplates.isFeatured, 1)
+      )
+    )
+    .orderBy(desc(sharedTemplates.averageRating))
+    .limit(limit);
 }
