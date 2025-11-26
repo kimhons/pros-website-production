@@ -69,10 +69,20 @@ export default function MyAssessment() {
       <div className="container max-w-6xl py-12">
         {/* Header */}
         <div className="mb-8">
-          <h1 className="text-4xl font-bold mb-2">Your Assessment Results</h1>
-          <p className="text-muted-foreground">
-            Completed on {new Date(assessment.completedAt!).toLocaleDateString()} • {assessment.jobTitle}
-          </p>
+          <div className="flex items-start justify-between flex-wrap gap-4">
+            <div>
+              <h1 className="text-4xl font-bold mb-2">Your Assessment Results</h1>
+              <p className="text-muted-foreground">
+                Completed on {new Date(assessment.completedAt!).toLocaleDateString()} • {assessment.jobTitle}
+              </p>
+            </div>
+            <Badge variant="outline" className="bg-[#0077b5]/10 text-[#0077b5] border-[#0077b5]/30 px-3 py-1.5">
+              <svg className="h-4 w-4 mr-1.5" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/>
+              </svg>
+              LinkedIn Shareable Certification
+            </Badge>
+          </div>
         </div>
 
         {/* Overall Score Card */}
@@ -355,18 +365,20 @@ function ShareResultsSection({ assessmentId }: { assessmentId: number }) {
                   variant="outline"
                   size="sm"
                   onClick={() => {
-                    const text = `I completed a comprehensive professional assessment with ${myAssessment?.overallScore ? Number(myAssessment.overallScore).toFixed(1) : ''}/5.0 overall score! Check out my results:`;
+                    // Enhanced LinkedIn share with UTM tracking
+                    const shareUrlWithUTM = `${shareUrl}?utm_source=linkedin&utm_medium=social&utm_campaign=assessment_share`;
                     window.open(
-                      `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(shareUrl)}`,
+                      `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(shareUrlWithUTM)}`,
                       '_blank',
                       'width=600,height=400'
                     );
+                    toast.success('Opening LinkedIn share dialog...');
                   }}
                 >
                   <svg className="h-4 w-4 mr-2" fill="currentColor" viewBox="0 0 24 24">
                     <path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/>
                   </svg>
-                  LinkedIn
+                  Share on LinkedIn
                 </Button>
                 <Button
                   variant="outline"
@@ -416,6 +428,39 @@ function ShareResultsSection({ assessmentId }: { assessmentId: number }) {
                   Email
                 </Button>
               </div>
+            </div>
+
+            {/* LinkedIn Add to Profile */}
+            <div className="border-t pt-4">
+              <p className="text-sm font-medium mb-3">Add to your LinkedIn profile:</p>
+              <Button
+                variant="default"
+                size="sm"
+                className="bg-[#0077b5] hover:bg-[#006399] text-white"
+                onClick={() => {
+                  const certificationName = `Professional Assessment - ${myAssessment?.jobTitle || 'Healthcare Professional'}`;
+                  const issuingOrg = encodeURIComponent('Precision Radiation Oncology Solutions (PROS)');
+                  const issueDate = myAssessment?.completedAt ? new Date(myAssessment.completedAt) : new Date();
+                  const issueMonth = String(issueDate.getMonth() + 1).padStart(2, '0');
+                  const issueYear = issueDate.getFullYear();
+                  const certUrl = encodeURIComponent(shareUrl);
+                  const certId = `PROS-${myAssessment?.id || ''}`;
+                  
+                  // LinkedIn Add to Profile URL for certifications
+                  const linkedInUrl = `https://www.linkedin.com/profile/add?startTask=CERTIFICATION_NAME&name=${encodeURIComponent(certificationName)}&organizationName=${issuingOrg}&issueYear=${issueYear}&issueMonth=${issueMonth}&certUrl=${certUrl}&certId=${encodeURIComponent(certId)}`;
+                  
+                  window.open(linkedInUrl, '_blank', 'width=600,height=600');
+                  toast.success('Opening LinkedIn to add certification...');
+                }}
+              >
+                <svg className="h-4 w-4 mr-2" fill="currentColor" viewBox="0 0 24 24">
+                  <path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/>
+                </svg>
+                Add Certification to LinkedIn Profile
+              </Button>
+              <p className="text-xs text-muted-foreground mt-2">
+                This will add your professional assessment certification to your LinkedIn profile's certifications section.
+              </p>
             </div>
 
             <div className="flex gap-2 border-t pt-4">
