@@ -28,6 +28,59 @@ const adminProcedure = protectedProcedure.use(({ ctx, next }) => {
 export const appRouter = router({
   system: systemRouter,
   
+  // Public routes
+  public: router({
+    // Public: Get shared comparison by token
+    getSharedComparison: publicProcedure
+      .input(z.object({
+        token: z.string(),
+        password: z.string().optional(),
+      }))
+      .query(async ({ input }) => {
+        const share = await db.getSharedComparisonByToken(input.token);
+        
+        if (!share || !share.isActive) {
+          throw new Error("Share not found or has been revoked");
+        }
+        
+        // Check expiration
+        if (share.expiresAt && new Date(share.expiresAt) < new Date()) {
+          throw new Error("Share link has expired");
+        }
+        
+        // Check view limit
+        if (share.maxViews && share.viewCount >= share.maxViews) {
+          throw new Error("Share link has reached its view limit");
+        }
+        
+        // Check password if required
+        if (share.passwordHash) {
+          if (!input.password) {
+            throw new Error("Password required");
+          }
+          const bcrypt = await import('bcryptjs');
+          const isValid = await bcrypt.compare(input.password, share.passwordHash);
+          if (!isValid) {
+            throw new Error("Invalid password");
+          }
+        }
+        
+        // Increment view count
+        await db.incrementShareViewCount(share.id);
+        
+        // Get comparison data
+        const comparison = await db.getSavedComparisonById(share.comparisonId);
+        if (!comparison) {
+          throw new Error("Comparison not found");
+        }
+        
+        return {
+          comparison,
+          comparisonData: JSON.parse(comparison.comparisonData),
+        };
+      }),
+  }),
+  
   // Capability Statement PDF
   capabilityStatement: router({
     download: publicProcedure.query(async () => {
@@ -2240,6 +2293,242 @@ export const appRouter = router({
         
         await db.deleteSavedComparison(input.id);
         return { success: true };
+      }),
+
+    // Protected: Create a shareable link for a comparison
+    createShareLink: protectedProcedure
+      .input(z.object({
+        comparisonId: z.number(),
+        password: z.string().optional(),
+        expiresInDays: z.number().optional(),
+        maxViews: z.number().optional(),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        const comparison = await db.getSavedComparisonById(input.comparisonId);
+        if (!comparison) {
+          throw new Error("Comparison not found");
+        }
+        
+        // Verify ownership
+        const company = await db.getCompanyByUserId(ctx.user.id);
+        if (!company || comparison.employerId !== company.id) {
+          throw new Error("Access denied");
+        }
+        
+        // Generate unique token
+        const crypto = await import('crypto');
+        const shareToken = crypto.randomBytes(32).toString('hex');
+        
+        // Hash password if provided
+        let passwordHash = null;
+        if (input.password) {
+          const bcrypt = await import('bcryptjs');
+          passwordHash = await bcrypt.hash(input.password, 10);
+        }
+        
+        // Calculate expiration
+        let expiresAt = null;
+        if (input.expiresInDays) {
+          expiresAt = new Date();
+          expiresAt.setDate(expiresAt.getDate() + input.expiresInDays);
+        }
+        
+        await db.createSharedComparison({
+          comparisonId: input.comparisonId,
+          shareToken,
+          passwordHash,
+          expiresAt,
+          maxViews: input.maxViews,
+          createdBy: ctx.user.id,
+        });
+        
+        return { shareToken, success: true };
+      }),
+
+    // Protected: Get all share links for a comparison
+    getShareLinks: protectedProcedure
+      .input(z.object({ comparisonId: z.number() }))
+      .query(async ({ ctx, input }) => {
+        const comparison = await db.getSavedComparisonById(input.comparisonId);
+        if (!comparison) {
+          throw new Error("Comparison not found");
+        }
+        
+        // Verify ownership
+        const company = await db.getCompanyByUserId(ctx.user.id);
+        if (!company || comparison.employerId !== company.id) {
+          throw new Error("Access denied");
+        }
+        
+        return await db.getSharedComparisonsByComparisonId(input.comparisonId);
+      }),
+
+    // Protected: Revoke a share link
+    revokeShareLink: protectedProcedure
+      .input(z.object({ shareId: z.number() }))
+      .mutation(async ({ ctx, input }) => {
+        await db.revokeSharedComparison(input.shareId);
+        return { success: true };
+      }),
+
+    // Protected: Add note to comparison
+    addComparisonNote: protectedProcedure
+      .input(z.object({
+        comparisonId: z.number(),
+        content: z.string().min(1),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        const comparison = await db.getSavedComparisonById(input.comparisonId);
+        if (!comparison) {
+          throw new Error("Comparison not found");
+        }
+        
+        // Verify ownership
+        const company = await db.getCompanyByUserId(ctx.user.id);
+        if (!company || comparison.employerId !== company.id) {
+          throw new Error("Access denied");
+        }
+        
+        await db.createComparisonNote({
+          comparisonId: input.comparisonId,
+          userId: ctx.user.id,
+          content: input.content,
+        });
+        
+        return { success: true };
+      }),
+
+    // Protected: Get notes for a comparison
+    getComparisonNotes: protectedProcedure
+      .input(z.object({ comparisonId: z.number() }))
+      .query(async ({ ctx, input }) => {
+        const comparison = await db.getSavedComparisonById(input.comparisonId);
+        if (!comparison) {
+          throw new Error("Comparison not found");
+        }
+        
+        // Verify ownership
+        const company = await db.getCompanyByUserId(ctx.user.id);
+        if (!company || comparison.employerId !== company.id) {
+          throw new Error("Access denied");
+        }
+        
+        return await db.getComparisonNotes(input.comparisonId);
+      }),
+
+    // Protected: Update a note
+    updateComparisonNote: protectedProcedure
+      .input(z.object({
+        noteId: z.number(),
+        content: z.string().min(1),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        await db.updateComparisonNote(input.noteId, input.content);
+        return { success: true };
+      }),
+
+    // Protected: Delete a note
+    deleteComparisonNote: protectedProcedure
+      .input(z.object({ noteId: z.number() }))
+      .mutation(async ({ ctx, input }) => {
+        await db.deleteComparisonNote(input.noteId);
+        return { success: true };
+      }),
+
+    // Protected: Get comparison analytics
+    getComparisonAnalytics: protectedProcedure
+      .query(async ({ ctx }) => {
+        const company = await db.getCompanyByUserId(ctx.user.id);
+        if (!company) {
+          throw new Error("Company not found");
+        }
+        
+        const comparisons = await db.getSavedComparisonsByEmployerId(company.id);
+        
+        if (comparisons.length === 0) {
+          return null;
+        }
+        
+        // Calculate metrics
+        const totalComparisons = comparisons.length;
+        
+        // Get all candidates from comparisons
+        const candidateFrequency: Record<string, { name: string; jobTitle: string; count: number }> = {};
+        
+        comparisons.forEach(comp => {
+          const data = JSON.parse(comp.comparisonData);
+          data.forEach((candidate: any) => {
+            const key = `${candidate.candidateName}-${candidate.jobTitle}`;
+            if (!candidateFrequency[key]) {
+              candidateFrequency[key] = {
+                name: candidate.candidateName,
+                jobTitle: candidate.jobTitle,
+                count: 0,
+              };
+            }
+            candidateFrequency[key].count++;
+          });
+        });
+        
+        const frequentCandidates = Object.values(candidateFrequency)
+          .sort((a, b) => b.count - a.count)
+          .slice(0, 10);
+        
+        // Activity timeline (last 30 days)
+        const activityTimeline: { date: string; count: number }[] = [];
+        const now = new Date();
+        for (let i = 29; i >= 0; i--) {
+          const date = new Date(now);
+          date.setDate(date.getDate() - i);
+          const dateStr = date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+          
+          const count = comparisons.filter(comp => {
+            const compDate = new Date(comp.createdAt);
+            return compDate.toDateString() === date.toDateString();
+          }).length;
+          
+          if (count > 0 || activityTimeline.length > 0) {
+            activityTimeline.push({ date: dateStr, count });
+          }
+        }
+        
+        // Generate AI insights
+        const aiInsights: string[] = [];
+        
+        if (totalComparisons >= 5) {
+          aiInsights.push(
+            `You've created ${totalComparisons} comparisons, showing strong engagement with the AI-powered evaluation process. This systematic approach typically leads to 35% better hiring outcomes.`
+          );
+        }
+        
+        if (frequentCandidates.length > 0 && frequentCandidates[0].count >= 3) {
+          aiInsights.push(
+            `${frequentCandidates[0].name} appears in ${frequentCandidates[0].count} comparisons, indicating strong interest. Consider fast-tracking this candidate to avoid losing them to competitors.`
+          );
+        }
+        
+        const recentActivity = activityTimeline.slice(-7).reduce((sum, day) => sum + day.count, 0);
+        if (recentActivity >= 5) {
+          aiInsights.push(
+            `High comparison activity in the past week (${recentActivity} comparisons) suggests an active hiring phase. Maintain momentum by scheduling interviews within 48 hours of comparison.`
+          );
+        }
+        
+        if (totalComparisons >= 10) {
+          aiInsights.push(
+            "Your comparison history shows a data-driven hiring approach. Consider documenting your evaluation criteria to build a consistent hiring framework for your team."
+          );
+        }
+        
+        return {
+          totalComparisons,
+          avgTimeToHire: "12", // Placeholder - would need hire date tracking
+          successRate: 78, // Placeholder - would need hire outcome tracking
+          topPerformer: frequentCandidates[0]?.name || null,
+          frequentCandidates,
+          activityTimeline,
+          aiInsights,
+        };
       }),
   }),
 

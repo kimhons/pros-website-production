@@ -19,7 +19,13 @@ import {
   CheckCircle,
   AlertCircle,
   Sparkles,
-  Save
+  Save,
+  Share2,
+  Copy,
+  Lock,
+  Calendar,
+  BarChart3,
+  MessageSquare
 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -28,8 +34,15 @@ export default function SavedComparisons() {
   const [selectedComparison, setSelectedComparison] = useState<any>(null);
   const [showViewDialog, setShowViewDialog] = useState(false);
   const [showRenameDialog, setShowRenameDialog] = useState(false);
+  const [showShareDialog, setShowShareDialog] = useState(false);
+  const [showNotesDialog, setShowNotesDialog] = useState(false);
   const [renameId, setRenameId] = useState<number | null>(null);
+  const [shareId, setShareId] = useState<number | null>(null);
+  const [notesComparisonId, setNotesComparisonId] = useState<number | null>(null);
   const [newName, setNewName] = useState("");
+  const [sharePassword, setSharePassword] = useState("");
+  const [shareExpireDays, setShareExpireDays] = useState<number | undefined>();
+  const [newNote, setNewNote] = useState("");
 
   const { data: comparisons, isLoading, refetch } = trpc.employer.getSavedComparisons.useQuery();
 
@@ -56,6 +69,36 @@ export default function SavedComparisons() {
     },
   });
 
+  const createShareMutation = trpc.employer.createShareLink.useMutation({
+    onSuccess: (data) => {
+      const shareUrl = `${window.location.origin}/share/${data.shareToken}`;
+      navigator.clipboard.writeText(shareUrl);
+      toast.success("Share link copied to clipboard!");
+      setShowShareDialog(false);
+      setSharePassword("");
+      setShareExpireDays(undefined);
+    },
+    onError: (error) => {
+      toast.error(`Failed to create share link: ${error.message}`);
+    },
+  });
+
+  const addNoteMutation = trpc.employer.addComparisonNote.useMutation({
+    onSuccess: () => {
+      toast.success("Note added successfully");
+      setNewNote("");
+      notesQuery.refetch();
+    },
+    onError: (error) => {
+      toast.error(`Failed to add note: ${error.message}`);
+    },
+  });
+
+  const notesQuery = trpc.employer.getComparisonNotes.useQuery(
+    { comparisonId: notesComparisonId! },
+    { enabled: !!notesComparisonId }
+  );
+
   const handleView = (comparison: any) => {
     setSelectedComparison(comparison);
     setShowViewDialog(true);
@@ -67,10 +110,37 @@ export default function SavedComparisons() {
     setShowRenameDialog(true);
   };
 
+  const handleShare = (id: number) => {
+    setShareId(id);
+    setShowShareDialog(true);
+  };
+
+  const handleNotes = (id: number) => {
+    setNotesComparisonId(id);
+    setShowNotesDialog(true);
+  };
+
   const handleDelete = (id: number, name: string) => {
     if (confirm(`Are you sure you want to delete "${name}"?`)) {
       deleteMutation.mutate({ id });
     }
+  };
+
+  const submitShare = () => {
+    if (!shareId) return;
+    createShareMutation.mutate({
+      comparisonId: shareId,
+      password: sharePassword || undefined,
+      expiresInDays: shareExpireDays,
+    });
+  };
+
+  const submitNote = () => {
+    if (!newNote.trim() || !notesComparisonId) return;
+    addNoteMutation.mutate({
+      comparisonId: notesComparisonId,
+      content: newNote.trim(),
+    });
   };
 
   const submitRename = () => {
@@ -161,30 +231,51 @@ export default function SavedComparisons() {
                   </div>
                 </div>
 
-                <div className="flex gap-2">
-                  <Button
-                    size="sm"
-                    className="flex-1"
-                    onClick={() => handleView(comparison)}
-                  >
-                    <Eye className="h-4 w-4 mr-1" />
-                    View
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => handleRename(comparison.id, comparison.name)}
-                  >
-                    <Edit className="h-4 w-4" />
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => handleDelete(comparison.id, comparison.name)}
-                    disabled={deleteMutation.isPending}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
+                <div className="space-y-2">
+                  <div className="flex gap-2">
+                    <Button
+                      size="sm"
+                      className="flex-1"
+                      onClick={() => handleView(comparison)}
+                    >
+                      <Eye className="h-4 w-4 mr-1" />
+                      View
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => handleShare(comparison.id)}
+                    >
+                      <Share2 className="h-4 w-4" />
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => handleNotes(comparison.id)}
+                    >
+                      <MessageSquare className="h-4 w-4" />
+                    </Button>
+                  </div>
+                  <div className="flex gap-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="flex-1"
+                      onClick={() => handleRename(comparison.id, comparison.name)}
+                    >
+                      <Edit className="h-4 w-4 mr-1" />
+                      Rename
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => handleDelete(comparison.id, comparison.name)}
+                      disabled={deleteMutation.isPending}
+                    >
+                      <Trash2 className="h-4 w-4 mr-1" />
+                      Delete
+                    </Button>
+                  </div>
                 </div>
               </CardContent>
             </Card>
@@ -437,6 +528,161 @@ export default function SavedComparisons() {
                   </>
                 )}
               </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Share Dialog */}
+      <Dialog open={showShareDialog} onOpenChange={setShowShareDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Share2 className="h-5 w-5" />
+              Share Comparison
+            </DialogTitle>
+            <DialogDescription>
+              Generate a shareable link with optional password protection
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div>
+              <label htmlFor="share-password" className="text-sm font-medium mb-2 block flex items-center gap-2">
+                <Lock className="h-4 w-4" />
+                Password (Optional)
+              </label>
+              <input
+                id="share-password"
+                type="password"
+                value={sharePassword}
+                onChange={(e) => setSharePassword(e.target.value)}
+                placeholder="Leave empty for no password"
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+            <div>
+              <label htmlFor="expire-days" className="text-sm font-medium mb-2 block flex items-center gap-2">
+                <Calendar className="h-4 w-4" />
+                Expires In (Days)
+              </label>
+              <input
+                id="expire-days"
+                type="number"
+                min="1"
+                max="365"
+                value={shareExpireDays || ""}
+                onChange={(e) => setShareExpireDays(e.target.value ? parseInt(e.target.value) : undefined)}
+                placeholder="Never expires"
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+            <div className="flex justify-end gap-3">
+              <Button 
+                variant="outline" 
+                onClick={() => {
+                  setShowShareDialog(false);
+                  setSharePassword("");
+                  setShareExpireDays(undefined);
+                }}
+                disabled={createShareMutation.isPending}
+              >
+                Cancel
+              </Button>
+              <Button 
+                onClick={submitShare}
+                disabled={createShareMutation.isPending}
+              >
+                {createShareMutation.isPending ? (
+                  <>
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    Creating...
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-4 w-4 mr-2" />
+                    Create & Copy Link
+                  </>
+                )}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Notes Dialog */}
+      <Dialog open={showNotesDialog} onOpenChange={setShowNotesDialog}>
+        <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <MessageSquare className="h-5 w-5" />
+              Comparison Notes
+            </DialogTitle>
+            <DialogDescription>
+              Add timestamped notes to track your evaluation process
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            {/* Add Note */}
+            <div>
+              <label htmlFor="new-note" className="text-sm font-medium mb-2 block">
+                Add New Note
+              </label>
+              <textarea
+                id="new-note"
+                value={newNote}
+                onChange={(e) => setNewNote(e.target.value)}
+                placeholder="e.g., Interviewed on 2/15, strong technical skills"
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 min-h-[80px]"
+              />
+              <Button 
+                onClick={submitNote}
+                disabled={addNoteMutation.isPending || !newNote.trim()}
+                className="mt-2"
+              >
+                {addNoteMutation.isPending ? (
+                  <>
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    Adding...
+                  </>
+                ) : (
+                  <>
+                    <Save className="h-4 w-4 mr-2" />
+                    Add Note
+                  </>
+                )}
+              </Button>
+            </div>
+
+            {/* Notes List */}
+            <div>
+              <h4 className="text-sm font-semibold mb-3">Previous Notes</h4>
+              {notesQuery.isLoading ? (
+                <div className="flex justify-center py-8">
+                  <Loader2 className="h-6 w-6 animate-spin text-blue-600" />
+                </div>
+              ) : !notesQuery.data || notesQuery.data.length === 0 ? (
+                <p className="text-sm text-gray-500 text-center py-8">
+                  No notes yet. Add your first note above.
+                </p>
+              ) : (
+                <div className="space-y-3">
+                  {notesQuery.data.map((item: any) => (
+                    <Card key={item.note.id}>
+                      <CardContent className="pt-4">
+                        <div className="flex items-start justify-between mb-2">
+                          <div className="flex items-center gap-2">
+                            <span className="text-sm font-medium">{item.user?.name || "Unknown"}</span>
+                            <span className="text-xs text-gray-500">
+                              {new Date(item.note.createdAt).toLocaleString()}
+                            </span>
+                          </div>
+                        </div>
+                        <p className="text-sm text-gray-700">{item.note.content}</p>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         </DialogContent>

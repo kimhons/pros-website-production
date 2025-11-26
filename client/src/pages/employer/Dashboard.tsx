@@ -3,7 +3,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { useLocation } from "wouter";
 import { trpc } from "@/lib/trpc";
-import { Briefcase, Users, FileText, TrendingUp, Plus, Eye, Building2, Sparkles, FileQuestion, UserCheck, Folder } from "lucide-react";
+import { Briefcase, Users, FileText, TrendingUp, Plus, Eye, Building2, Sparkles, FileQuestion, UserCheck, Folder, BarChart3 } from "lucide-react";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { formatDistanceToNow } from "date-fns";
 import AICandidateWidget from "@/components/AICandidateWidget";
@@ -248,6 +248,18 @@ export default function EmployerDashboard() {
                 </CardTitle>
                 <CardDescription>
                   View and manage your saved candidate comparison evaluations
+                </CardDescription>
+              </CardHeader>
+            </Card>
+
+            <Card className="hover:shadow-lg transition-shadow cursor-pointer border-purple-200 bg-gradient-to-br from-purple-50 to-white" onClick={() => setLocation("/employer/comparison-analytics")}>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-purple-900">
+                  <BarChart3 className="h-5 w-5 text-purple-600" />
+                  Comparison Analytics
+                </CardTitle>
+                <CardDescription>
+                  Insights into your hiring patterns and candidate evaluation trends
                 </CardDescription>
               </CardHeader>
             </Card>

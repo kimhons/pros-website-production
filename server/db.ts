@@ -1,6 +1,6 @@
 import { eq, desc, and, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { InsertUser, users, savedComparisons, InsertSavedComparison, jobs, applications, contacts, InsertJob, InsertApplication, InsertContact, protocols, protocolFavorites, InsertProtocol, InsertProtocolFavorite, blogPosts, InsertBlogPost, notifications, InsertNotification, companies, InsertCompany } from "../drizzle/schema";
+import { InsertUser, users, savedComparisons, InsertSavedComparison, sharedComparisons, InsertSharedComparison, comparisonNotes, InsertComparisonNote, jobs, applications, contacts, InsertJob, InsertApplication, InsertContact, protocols, protocolFavorites, InsertProtocol, InsertProtocolFavorite, blogPosts, InsertBlogPost, notifications, InsertNotification, companies, InsertCompany } from "../drizzle/schema";
 import { ENV } from './_core/env';
 
 let _db: ReturnType<typeof drizzle> | null = null;
@@ -708,4 +708,90 @@ export async function deleteSavedComparison(id: number) {
   if (!db) throw new Error("Database not available");
   
   await db.delete(savedComparisons).where(eq(savedComparisons.id, id));
+}
+
+
+// Shared Comparisons
+export async function createSharedComparison(data: InsertSharedComparison) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  
+  const result = await db.insert(sharedComparisons).values(data);
+  return result;
+}
+
+export async function getSharedComparisonByToken(token: string) {
+  const db = await getDb();
+  if (!db) return undefined;
+  
+  const result = await db.select().from(sharedComparisons)
+    .where(eq(sharedComparisons.shareToken, token))
+    .limit(1);
+  return result.length > 0 ? result[0] : undefined;
+}
+
+export async function getSharedComparisonsByComparisonId(comparisonId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  
+  return await db.select().from(sharedComparisons)
+    .where(eq(sharedComparisons.comparisonId, comparisonId))
+    .orderBy(desc(sharedComparisons.createdAt));
+}
+
+export async function incrementShareViewCount(id: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  
+  await db.update(sharedComparisons)
+    .set({ viewCount: sql`${sharedComparisons.viewCount} + 1` })
+    .where(eq(sharedComparisons.id, id));
+}
+
+export async function revokeSharedComparison(id: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  
+  await db.update(sharedComparisons)
+    .set({ isActive: 0 })
+    .where(eq(sharedComparisons.id, id));
+}
+
+// Comparison Notes
+export async function createComparisonNote(data: InsertComparisonNote) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  
+  const result = await db.insert(comparisonNotes).values(data);
+  return result;
+}
+
+export async function getComparisonNotes(comparisonId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  
+  return await db.select({
+    note: comparisonNotes,
+    user: users,
+  })
+    .from(comparisonNotes)
+    .leftJoin(users, eq(comparisonNotes.userId, users.id))
+    .where(eq(comparisonNotes.comparisonId, comparisonId))
+    .orderBy(desc(comparisonNotes.createdAt));
+}
+
+export async function updateComparisonNote(id: number, content: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  
+  await db.update(comparisonNotes)
+    .set({ content, updatedAt: new Date() })
+    .where(eq(comparisonNotes.id, id));
+}
+
+export async function deleteComparisonNote(id: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  
+  await db.delete(comparisonNotes).where(eq(comparisonNotes.id, id));
 }

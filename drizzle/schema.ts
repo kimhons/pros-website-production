@@ -607,3 +607,38 @@ export const savedComparisons = mysqlTable("savedComparisons", {
 
 export type SavedComparison = typeof savedComparisons.$inferSelect;
 export type InsertSavedComparison = typeof savedComparisons.$inferInsert;
+
+
+/**
+ * Shared Comparisons - Shareable links for candidate comparisons with optional password protection
+ */
+export const sharedComparisons = mysqlTable("sharedComparisons", {
+  id: int("id").autoincrement().primaryKey(),
+  comparisonId: int("comparisonId").notNull(), // Foreign key to savedComparisons
+  shareToken: varchar("shareToken", { length: 64 }).notNull().unique(), // Unique token for sharing
+  passwordHash: varchar("passwordHash", { length: 255 }), // Optional bcrypt hash for password protection
+  expiresAt: timestamp("expiresAt"), // Optional expiration date
+  viewCount: int("viewCount").default(0).notNull(), // Track number of views
+  maxViews: int("maxViews"), // Optional view limit
+  isActive: int("isActive").default(1).notNull(), // 1 = active, 0 = revoked
+  createdBy: int("createdBy").notNull(), // User ID who created the share
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type SharedComparison = typeof sharedComparisons.$inferSelect;
+export type InsertSharedComparison = typeof sharedComparisons.$inferInsert;
+
+/**
+ * Comparison Notes - Timestamped notes for saved comparisons
+ */
+export const comparisonNotes = mysqlTable("comparisonNotes", {
+  id: int("id").autoincrement().primaryKey(),
+  comparisonId: int("comparisonId").notNull(), // Foreign key to savedComparisons
+  userId: int("userId").notNull(), // Author of the note
+  content: text("content").notNull(), // Note content
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type ComparisonNote = typeof comparisonNotes.$inferSelect;
+export type InsertComparisonNote = typeof comparisonNotes.$inferInsert;

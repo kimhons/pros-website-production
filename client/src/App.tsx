@@ -52,6 +52,8 @@ import AICareerCoach from "./pages/AICareerCoach";
 import AIJobGenerator from "./pages/employer/AIJobGenerator";
 import AIInterviewQuestions from "./pages/employer/AIInterviewQuestions";
 import SavedComparisons from "./pages/employer/SavedComparisons";
+import SharedComparison from "./pages/SharedComparison";
+import ComparisonAnalytics from "./pages/employer/ComparisonAnalytics";
 import AdminMatchedCandidates from "./pages/admin/MatchedCandidates";
 import AdminEmailMonitoring from "./pages/admin/EmailMonitoring";
 import AdminFeedbackAnalytics from "./pages/admin/FeedbackAnalytics";
@@ -62,6 +64,7 @@ function Router() {
   return (
     <Switch>
       <Route path={"/"} component={Home} />
+      <Route path="/share/:token" component={SharedComparison} />
       <Route path={"/about"} component={About} />
       <Route path={"/services"} component={Services} />
       <Route path={"/government"} component={Government} />
@@ -85,6 +88,7 @@ function Router() {
       <Route path={"/employer/ai/job-generator"} component={AIJobGenerator} />
       <Route path={"/employer/ai/interview-questions"} component={AIInterviewQuestions} />
       <Route path={"/employer/saved-comparisons"} component={SavedComparisons} />
+      <Route path={"/employer/comparison-analytics"} component={ComparisonAnalytics} />
       <Route path={"/employer/jobs/edit/:id"} component={EmployerPostJob} />
       <Route path={"/admin"} component={AdminDashboard} />
       <Route path={"/admin/jobs"} component={AdminJobs} />
