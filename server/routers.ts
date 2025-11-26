@@ -10,6 +10,7 @@ import { eq, and } from "drizzle-orm";
 import { invokeLLM } from "./_core/llm";
 import * as ai from "./_core/ai";
 import { notifyNewApplication, notifyNewContact } from "./notificationService";
+import { sendApplicationConfirmationEmail, sendStatusChangeEmail } from "./emailService";
 import { generateCapabilityStatementPDF } from "./capabilityStatement";
 import { TRPCError } from "@trpc/server";
 import { assessmentRouter } from "./api/routers/assessment";
@@ -196,6 +197,17 @@ export const appRouter = router({
           );
         }
 
+        // Send confirmation email to candidate
+        await sendApplicationConfirmationEmail({
+          candidateName: `${input.firstName} ${input.lastName}`,
+          candidateEmail: input.email,
+          jobTitle: job?.title || 'Unknown Position',
+          jobId: input.jobId,
+          applicationId,
+          resumeFileName: input.resumeFileName || input.resumeFile?.name,
+          submittedAt: new Date(),
+        });
+
         return { success: true, applicationId };
       }),
 
@@ -209,6 +221,77 @@ export const appRouter = router({
       .input(z.object({ jobId: z.number() }))
       .query(async ({ input }) => {
         return await db.getApplicationsByJobId(input.jobId);
+      }),
+
+    // Protected: Get current user's applications
+    getMyApplications: protectedProcedure
+      .query(async ({ ctx }) => {
+        const database = await db.getDb();
+        if (!database) return [];
+
+        const userApplications = await database.select({
+          id: applications.id,
+          jobId: applications.jobId,
+          jobTitle: jobs.title,
+          status: applications.status,
+          submittedAt: applications.submittedAt,
+          resumeFileName: applications.resumeFileName,
+        })
+        .from(applications)
+        .leftJoin(jobs, eq(applications.jobId, jobs.id))
+        .where(eq(applications.email, ctx.user.email || ''));
+
+        return userApplications;
+      }),
+
+    // Admin: Update application status
+    updateApplicationStatus: adminProcedure
+      .input(z.object({
+        applicationId: z.number(),
+        status: z.enum(["new", "reviewing", "interview", "offer", "rejected", "hired"]),
+        message: z.string().optional(),
+      }))
+      .mutation(async ({ input }) => {
+        const database = await db.getDb();
+        if (!database) {
+          throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message: 'Database not available' });
+        }
+
+        // Get application details
+        const app = await database.select()
+          .from(applications)
+          .where(eq(applications.id, input.applicationId))
+          .limit(1);
+
+        if (app.length === 0) {
+          throw new TRPCError({ code: 'NOT_FOUND', message: 'Application not found' });
+        }
+
+        const application = app[0];
+        const oldStatus = application.status;
+
+        // Update status
+        await database.update(applications)
+          .set({ status: input.status })
+          .where(eq(applications.id, input.applicationId));
+
+        // Get job title
+        const job = await database.select({ title: jobs.title })
+          .from(jobs)
+          .where(eq(jobs.id, application.jobId))
+          .limit(1);
+
+        // Send status change email
+        await sendStatusChangeEmail({
+          candidateName: `${application.firstName} ${application.lastName}`,
+          candidateEmail: application.email,
+          jobTitle: job[0]?.title || 'Unknown Position',
+          oldStatus,
+          newStatus: input.status,
+          message: input.message,
+        });
+
+        return { success: true };
       }),
 
     // Admin: Get all candidate resumes
@@ -951,6 +1034,23 @@ export const appRouter = router({
         await db.updateUser(ctx.user.id, { profilePhotoUrl: url });
         
         return { url };
+      }),
+
+    // Protected: Update user profile
+    updateProfile: protectedProcedure
+      .input(z.object({
+        name: z.string().optional(),
+        email: z.string().email().optional(),
+        jobTitle: z.string().optional(),
+        organization: z.string().optional(),
+        credentials: z.string().optional(),
+        specialty: z.string().optional(),
+        yearsExperience: z.number().optional(),
+        bio: z.string().optional(),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        await db.updateUser(ctx.user.id, input);
+        return { success: true };
       }),
   }),
 

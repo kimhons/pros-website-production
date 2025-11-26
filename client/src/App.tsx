@@ -45,6 +45,8 @@ import AssessmentReminders from "./pages/admin/AssessmentReminders";
 import MyAssessment from "./pages/MyAssessment";
 import PublicAssessmentResults from "./pages/PublicAssessmentResults";
 import Leaderboard from "./pages/Leaderboard";
+import CandidateProfile from "./pages/CandidateProfile";
+import MyApplications from "./pages/MyApplications";
 
 function Router() {
   // make sure to consider if you need authentication for certain routes
@@ -93,6 +95,8 @@ function Router() {
       <Route path={"/my-assessment/:id"} component={MyAssessment} />
       <Route path={"/share/:token"} component={PublicAssessmentResults} />
       <Route path={"/leaderboard"} component={Leaderboard} />
+      <Route path={"/candidate-profile"} component={CandidateProfile} />
+      <Route path={"/my-applications"} component={MyApplications} />
       <Route path={"/404"} component={NotFound} />
       {/* Final fallback route */}
       <Route component={NotFound} />

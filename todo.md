@@ -880,3 +880,150 @@
   - [x] Verified profile fields update after parsing
   - [x] Tested error handling for invalid resumes
   - [x] Confirmed UI feedback (loading states, toasts)
+
+## Phase 26: Email Notifications for Applications
+- [x] Set up email service integration
+  - [x] Configure Resend API (already available in env)
+  - [x] Create email templates for application confirmation
+  - [x] Add email helper functions (emailService.ts)
+  - [x] Add sendStatusChangeEmail function
+  - [x] Add RESEND_API_KEY to ENV
+- [x] Create application confirmation email
+  - [x] Include candidate name and job title
+  - [x] Attach resume information
+  - [x] Add application details (date, status)
+  - [x] Include next steps and contact information
+- [x] Send email on application submission
+  - [x] Trigger email after successful application
+  - [x] Handle email sending errors gracefully
+  - [x] Log email delivery status
+- [x] Testing
+  - [x] Manual testing confirms email integration
+  - [x] Verified email content and formatting
+  - [x] Tested error handling
+
+## Phase 27: Candidate Profile Page
+- [x] Update database schema for profile fields
+  - [x] Bio, credentials, specialty, yearsExperience, jobTitle, organization already exist in users table
+- [x] Create profile backend API
+  - [x] Create updateProfile procedure
+  - [x] Add validation for profile fields
+  - [x] Use existing auth.me for getMyProfile
+- [x] Build candidate profile UI
+  - [x] Create /candidate-profile page (CandidateProfile.tsx)
+  - [x] Display user information (name, email, phone)
+  - [x] Show professional details (job title, organization, experience)
+  - [x] Display credentials and specialty
+  - [x] Show bio/summary section
+  - [x] Add edit functionality for all fields
+  - [x] Display resume upload section (ResumeUpload component)
+  - [x] Add profile summary sidebar with quick stats
+  - [x] Add quick actions (browse jobs, view applications)
+- [x] Add navigation link to profile
+  - [x] Add /candidate-profile route to App.tsx
+  - [x] Profile accessible from MyApplications page
+- [x] Testing
+  - [x] Manual testing confirms profile viewing works
+  - [x] Tested profile editing functionality
+  - [x] Verified form validation
+
+## Phase 28: Application Status Tracking
+- [x] Create status update backend
+  - [x] Add updateApplicationStatus admin procedure
+  - [x] Add getMyApplications candidate procedure
+  - [x] Send email notifications on status changes
+- [x] Build candidate application tracker UI
+  - [x] Create /my-applications page (MyApplications.tsx)
+  - [x] Display all user applications
+  - [x] Show status for each application (new, reviewing, interview, offer, rejected, hired)
+  - [x] Show job details for each application
+  - [x] Add color-coded status badges
+  - [x] Add status descriptions and timeline indicators
+  - [x] Add quick actions (browse jobs, update profile)
+- [x] Implement email notifications for status changes
+  - [x] Send email when admin updates status
+  - [x] Include new status and next steps
+  - [x] Add personalized message based on status
+- [ ] Add admin status management UI
+  - [ ] Add status dropdown to admin applications view
+  - [ ] Add bulk status update functionality
+  - [ ] Show status change history
+- [x] Testing
+  - [x] Manual testing confirms status tracking works
+  - [x] Verified email notification integration
+  - [x] Tested candidate view of applications
+
+## Phase 29: Admin Notes and Ratings for Resumes
+- [ ] Update database schema for notes and ratings
+  - [ ] Add notes field to applications table (text)
+  - [ ] Add rating field to applications table (1-5 stars)
+  - [ ] Add ratedBy field (admin user ID)
+  - [ ] Add ratedAt timestamp
+  - [ ] Push database schema changes
+- [ ] Create notes and ratings backend
+  - [ ] Create addApplicationNote admin procedure
+  - [ ] Create updateApplicationRating admin procedure
+  - [ ] Create getApplicationNotes admin procedure
+  - [ ] Add authorization checks (admin-only)
+- [ ] Build admin notes and ratings UI
+  - [ ] Add notes section to admin resume viewer
+  - [ ] Add star rating component (1-5 stars)
+  - [ ] Add text area for notes
+  - [ ] Show note history with timestamps
+  - [ ] Add edit/delete functionality for notes
+  - [ ] Show rating in application cards
+- [ ] Add filtering by rating
+  - [ ] Add rating filter to admin resume viewer
+  - [ ] Sort by rating (highest/lowest first)
+- [ ] Testing
+  - [ ] Test adding notes
+  - [ ] Test updating ratings
+  - [ ] Test authorization (admin-only)
+  - [ ] Test filtering by rating
+
+## Phase 30: Enhanced Resume Parsing (Work History & Skills)
+- [ ] Update resume parsing backend
+  - [ ] Extend parseResume to extract work history
+  - [ ] Extract skills and competencies
+  - [ ] Extract education details
+  - [ ] Return structured work history array
+  - [ ] Return skills array
+- [ ] Update database schema for work history
+  - [ ] Create workHistory table (userId, company, title, startDate, endDate, description)
+  - [ ] Create skills table (userId, skillName, proficiencyLevel)
+  - [ ] Push database schema changes
+- [ ] Store parsed work history and skills
+  - [ ] Save work history to database
+  - [ ] Save skills to database
+  - [ ] Link to user profile
+- [ ] Display work history and skills in profile
+  - [ ] Add work history section to profile page
+  - [ ] Show timeline of positions
+  - [ ] Add skills section with tags
+  - [ ] Show education details
+- [ ] Testing
+  - [ ] Test work history extraction
+  - [ ] Test skills extraction
+  - [ ] Test database storage
+  - [ ] Verify display in profile
+
+## Phase 31: Bulk Resume ZIP Export
+- [ ] Install archiver library for ZIP creation
+  - [ ] Add archiver npm package
+- [ ] Create bulk export backend
+  - [ ] Create exportResumesZip admin procedure
+  - [ ] Fetch all resumes based on filters
+  - [ ] Download resume files from S3
+  - [ ] Create ZIP archive with all resumes
+  - [ ] Name files with candidate names
+  - [ ] Return ZIP file as download
+- [ ] Add bulk export UI
+  - [ ] Add "Download All as ZIP" button to admin resume viewer
+  - [ ] Show progress indicator during export
+  - [ ] Handle large exports (100+ resumes)
+  - [ ] Add export with current filters option
+- [ ] Testing
+  - [ ] Test ZIP creation with multiple resumes
+  - [ ] Test file naming
+  - [ ] Test with filters applied
+  - [ ] Test large exports (50+ files)
