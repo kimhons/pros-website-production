@@ -3,11 +3,12 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { APP_TITLE, getLoginUrl } from "@/const";
 import { trpc } from "@/lib/trpc";
-import { Loader2, Briefcase, MapPin, Clock, Shield, DollarSign, TrendingUp, Sparkles, CheckCircle2, ArrowRight } from "lucide-react";
+import { Loader2, Briefcase, MapPin, Clock, Shield, DollarSign, TrendingUp, Sparkles, CheckCircle2, ArrowRight, Building2, Navigation } from "lucide-react";
 import { useLocation } from "wouter";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 export default function RecommendedJobs() {
   const { user, loading: authLoading, isAuthenticated } = useAuth();
@@ -201,7 +202,7 @@ export default function RecommendedJobs() {
                       <CardContent className="p-6">
                         <div className="flex items-start justify-between mb-4">
                           <div className="flex-1">
-                            <div className="flex items-center gap-3 mb-2">
+                            <div className="flex items-center gap-2 mb-2 flex-wrap">
                               <h3 className="text-xl font-bold text-gray-900">
                                 {rec.job.title}
                               </h3>
@@ -209,6 +210,51 @@ export default function RecommendedJobs() {
                                 <Sparkles className="h-3 w-3" />
                                 {score}% Match
                               </Badge>
+                              
+                              {/* Preference Match Badges */}
+                              <TooltipProvider>
+                                {rec.preferenceMatches?.department && (
+                                  <Tooltip>
+                                    <TooltipTrigger asChild>
+                                      <Badge variant="secondary" className="bg-blue-50 text-blue-700 border-blue-200 flex items-center gap-1">
+                                        <Building2 className="h-3 w-3" />
+                                        Preferred Dept
+                                      </Badge>
+                                    </TooltipTrigger>
+                                    <TooltipContent>
+                                      <p>Matches your preferred department (+5% boost)</p>
+                                    </TooltipContent>
+                                  </Tooltip>
+                                )}
+                                
+                                {rec.preferenceMatches?.location && (
+                                  <Tooltip>
+                                    <TooltipTrigger asChild>
+                                      <Badge variant="secondary" className="bg-green-50 text-green-700 border-green-200 flex items-center gap-1">
+                                        <MapPin className="h-3 w-3" />
+                                        Preferred Location
+                                      </Badge>
+                                    </TooltipTrigger>
+                                    <TooltipContent>
+                                      <p>Matches your preferred location (+5% boost)</p>
+                                    </TooltipContent>
+                                  </Tooltip>
+                                )}
+                                
+                                {rec.preferenceMatches?.employmentType && (
+                                  <Tooltip>
+                                    <TooltipTrigger asChild>
+                                      <Badge variant="secondary" className="bg-purple-50 text-purple-700 border-purple-200 flex items-center gap-1">
+                                        <Clock className="h-3 w-3" />
+                                        Preferred Type
+                                      </Badge>
+                                    </TooltipTrigger>
+                                    <TooltipContent>
+                                      <p>Matches your preferred employment type (+3% boost)</p>
+                                    </TooltipContent>
+                                  </Tooltip>
+                                )}
+                              </TooltipProvider>
                             </div>
                             <div className="flex flex-wrap gap-4 text-sm text-gray-600 mb-3">
                               <div className="flex items-center gap-1">

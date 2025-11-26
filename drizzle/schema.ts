@@ -488,6 +488,7 @@ export const jobMatches = mysqlTable("jobMatches", {
   experienceScore: decimal("experienceScore", { precision: 5, scale: 2 }), // Experience match component
   educationScore: decimal("educationScore", { precision: 5, scale: 2 }), // Education match component
   matchReasons: text("matchReasons"), // JSON array of match insights
+  preferenceMatches: text("preferenceMatches"), // JSON object with department, location, employmentType boolean flags
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 });

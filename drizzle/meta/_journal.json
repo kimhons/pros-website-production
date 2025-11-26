@@ -183,6 +183,13 @@
       "when": 1764178132023,
       "tag": "0025_smart_miracleman",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "5",
+      "when": 1764178762358,
+      "tag": "0026_handy_dreaming_celestial",
+      "breakpoints": true
     }
   ]
 }

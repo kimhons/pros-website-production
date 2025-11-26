@@ -17,6 +17,11 @@ interface MatchResult {
   experienceScore: number;
   educationScore: number;
   matchReasons: string[];
+  preferenceMatches?: {
+    department: boolean;
+    location: boolean;
+    employmentType: boolean;
+  };
 }
 
 /**
@@ -147,22 +152,35 @@ Also provide 3-5 specific reasons why this candidate is a good (or poor) match.`
 
     // Apply preference boost if job matches learned preferences
     const preferences = await getUserPreferences(userId);
+    const preferenceMatches = {
+      department: false,
+      location: false,
+      employmentType: false,
+    };
+    const enhancedReasons = [...analysis.matchReasons];
+    
     if (preferences) {
       let preferenceBoost = 0;
       
       // Boost if department matches preference
       if (preferences.preferredDepartments.includes(jobData.department)) {
         preferenceBoost += 5;
+        preferenceMatches.department = true;
+        enhancedReasons.push(`Matches your preferred department: ${jobData.department}`);
       }
       
       // Boost if location matches preference
       if (preferences.preferredLocations.includes(jobData.location)) {
         preferenceBoost += 5;
+        preferenceMatches.location = true;
+        enhancedReasons.push(`Matches your preferred location: ${jobData.location}`);
       }
       
       // Boost if employment type matches preference
       if (preferences.preferredEmploymentTypes.includes(jobData.employmentType)) {
         preferenceBoost += 3;
+        preferenceMatches.employmentType = true;
+        enhancedReasons.push(`Matches your preferred employment type: ${jobData.employmentType}`);
       }
       
       if (preferenceBoost > 0) {
@@ -178,7 +196,8 @@ Also provide 3-5 specific reasons why this candidate is a good (or poor) match.`
       skillsScore: Math.round(analysis.skillsScore * 100) / 100,
       experienceScore: Math.round(analysis.experienceScore * 100) / 100,
       educationScore: Math.round(analysis.educationScore * 100) / 100,
-      matchReasons: analysis.matchReasons
+      matchReasons: enhancedReasons,
+      preferenceMatches,
     };
 
   } catch (error) {
@@ -233,7 +252,8 @@ export async function calculateMatchesForJob(jobId: number): Promise<number> {
         skillsScore: matchResult.skillsScore.toString(),
         experienceScore: matchResult.experienceScore.toString(),
         educationScore: matchResult.educationScore.toString(),
-        matchReasons: JSON.stringify(matchResult.matchReasons)
+        matchReasons: JSON.stringify(matchResult.matchReasons),
+        preferenceMatches: JSON.stringify(matchResult.preferenceMatches || {})
       });
 
       matchCount++;
@@ -284,7 +304,8 @@ export async function calculateMatchesForCandidate(userId: number): Promise<numb
         skillsScore: matchResult.skillsScore.toString(),
         experienceScore: matchResult.experienceScore.toString(),
         educationScore: matchResult.educationScore.toString(),
-        matchReasons: JSON.stringify(matchResult.matchReasons)
+        matchReasons: JSON.stringify(matchResult.matchReasons),
+        preferenceMatches: JSON.stringify(matchResult.preferenceMatches || {})
       });
 
       matchCount++;
@@ -345,6 +366,7 @@ export async function getRecommendedJobsForCandidate(userId: number, limit: numb
   return matches.map(m => ({
     ...m.match,
     matchReasons: m.match.matchReasons ? JSON.parse(m.match.matchReasons) : [],
+    preferenceMatches: m.match.preferenceMatches ? JSON.parse(m.match.preferenceMatches) : { department: false, location: false, employmentType: false },
     job: m.job
   }));
 }
