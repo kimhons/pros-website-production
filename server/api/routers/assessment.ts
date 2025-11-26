@@ -430,6 +430,75 @@ export const assessmentRouter = router({
     }),
 
   /**
+   * Get candidate's own completed assessment
+   */
+  getMyAssessment: protectedProcedure
+    .input(z.object({ assessmentId: z.number() }))
+    .query(async ({ ctx, input }) => {
+      const db = await getDb();
+      if (!db) throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message: 'Database unavailable' });
+
+      const assessment = await db
+        .select()
+        .from(assessments)
+        .where(eq(assessments.id, input.assessmentId))
+        .limit(1);
+
+      if (!assessment.length) {
+        throw new TRPCError({ code: 'NOT_FOUND', message: 'Assessment not found' });
+      }
+
+      // Check if this assessment belongs to the current user
+      if (assessment[0].userId !== ctx.user.id) {
+        throw new TRPCError({ code: 'FORBIDDEN', message: 'You can only view your own assessments' });
+      }
+
+      // Only return completed assessments
+      if (assessment[0].status !== 'completed') {
+        throw new TRPCError({ code: 'BAD_REQUEST', message: 'Assessment not yet completed' });
+      }
+
+      const result = assessment[0];
+
+      // Get responses
+      const responses = await db
+        .select()
+        .from(assessmentResponses)
+        .where(eq(assessmentResponses.assessmentId, input.assessmentId));
+
+      // Get job title
+      const job = await db
+        .select()
+        .from(jobs)
+        .where(eq(jobs.id, result.jobId))
+        .limit(1);
+
+      // Calculate red flags
+      const redFlags: string[] = [];
+      Object.entries(dimensionToColumnMap).forEach(([dimension, column]) => {
+        const score = result[column as keyof typeof result];
+        if (score && Number(score) < redFlagThresholds[dimension as AssessmentDimension]) {
+          redFlags.push(dimension);
+        }
+      });
+
+      // Get dimension scores
+      const dimensionScores: Record<string, number> = {};
+      Object.entries(dimensionToColumnMap).forEach(([dimension, column]) => {
+        const score = result[column as keyof typeof result];
+        dimensionScores[dimension] = score ? Number(score) : 0;
+      });
+
+      return {
+        ...result,
+        responses,
+        jobTitle: job.length > 0 ? job[0].title : 'Unknown',
+        redFlags,
+        dimensionScores
+      };
+    }),
+
+  /**
    * Get all completed assessments (admin only)
    */
   getAllCompleted: protectedProcedure

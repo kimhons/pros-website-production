@@ -299,7 +299,7 @@ export default function Assessment() {
 
             <RadioGroup value={selectedOption} onValueChange={handleOptionSelect}>
               <div className="space-y-3">
-                {currentQuestion.options.map((option) => (
+                {currentQuestion.options.map((option: { letter: string; text: string; score: number }) => (
                   <div
                     key={option.letter}
                     className={`flex items-start space-x-3 p-4 rounded-lg border-2 transition-colors cursor-pointer ${

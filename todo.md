@@ -579,3 +579,19 @@
 - [ ] Update completeAssessment to work with 60-question format
 - [ ] Write vitest tests for question selection algorithm
 - [ ] Test complete assessment flow with random questions
+
+## Phase 14: Candidate Self-Assessment Portal
+- [x] Create backend procedure to get candidate's own assessment (getMyAssessment)
+- [x] Add authorization check to ensure candidates can only view their own results
+- [x] Create /my-assessment/:id page for candidates
+- [x] Display overall score and completion date
+- [x] Show radar chart with dimension scores
+- [x] Create dimension breakdown section with scores and descriptions
+- [x] Identify and display top 3 strengths (highest scoring dimensions)
+- [x] Identify and display 3 areas for growth (lowest scoring dimensions)
+- [x] Generate personalized development recommendations based on scores
+- [x] Add role compatibility comparison (show fit for different roles)
+- [x] Create printable/downloadable results view
+- [x] Add route to App.tsx for /my-assessment/:id
+- [x] Write vitest tests for candidate results procedures (6 tests, all passing)
+- [x] Test complete candidate experience flow
