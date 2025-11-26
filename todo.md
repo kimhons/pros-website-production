@@ -1127,3 +1127,12 @@
   - [x] Test admin alert triggering
   - [x] Test preference updates
   - [x] Verify email delivery
+
+
+## Weekly Digest Cron Job Automation
+- [x] Set up scheduled task for weekly digest emails
+  - [x] Create cron expression for Sunday 9:00 AM
+  - [x] Configure schedule to call sendAllWeeklyDigests()
+  - [x] Set up error handling and logging
+  - [x] Test scheduling configuration
+  - [x] Verify cron job is active
