@@ -119,7 +119,7 @@ export function NotesSection({ assessmentId, currentUserId }: NotesSectionProps)
           <div>
             <CardTitle>Admin Notes</CardTitle>
             <CardDescription>
-              Internal notes about this candidate's assessment
+              Internal notes about this candidate's assessment. Use @username to mention other admins.
             </CardDescription>
           </div>
           {!isAdding && (
@@ -256,9 +256,15 @@ export function NotesSection({ assessmentId, currentUserId }: NotesSectionProps)
                         </div>
                       )}
                     </div>
-                    <p className="text-sm text-gray-700 whitespace-pre-wrap">
-                      {note.note}
-                    </p>
+                    <p 
+                      className="text-sm text-gray-700 whitespace-pre-wrap"
+                      dangerouslySetInnerHTML={{
+                        __html: note.note.replace(
+                          /@([a-zA-Z0-9_-]+)/g,
+                          '<span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-800">@$1</span>'
+                        )
+                      }}
+                    />
                   </>
                 )}
               </div>

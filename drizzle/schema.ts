@@ -365,6 +365,19 @@ export type AssessmentNote = typeof assessmentNotes.$inferSelect;
 export type InsertAssessmentNote = typeof assessmentNotes.$inferInsert;
 
 /**
+ * Mentions in assessment notes (@username tagging)
+ */
+export const assessmentNoteMentions = mysqlTable("assessmentNoteMentions", {
+  id: int("id").autoincrement().primaryKey(),
+  noteId: int("noteId").notNull(),
+  mentionedUserId: int("mentionedUserId").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type AssessmentNoteMention = typeof assessmentNoteMentions.$inferSelect;
+export type InsertAssessmentNoteMention = typeof assessmentNoteMentions.$inferInsert;
+
+/**
  * Individual assessment responses for detailed analysis
  */
 export const assessmentResponses = mysqlTable("assessmentResponses", {

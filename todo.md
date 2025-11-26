@@ -523,3 +523,14 @@
 - [x] Show "Edited" badge when note is updated
 - [x] Integrate NotesSection into AssessmentDetail page
 - [x] Write vitest tests for notes functionality (6 tests, all passing)
+
+## Phase 11: @Mention Feature for Notes
+- [x] Create assessmentNoteMentions table (noteId, mentionedUserId, createdAt)
+- [x] Push database schema changes (migration 0015)
+- [x] Create mention parsing utility function (extractMentions, highlightMentions, isValidUsername)
+- [x] Update addNote procedure to parse and store mentions
+- [x] Send notifications to mentioned admins via notifyOwner
+- [x] Add backend procedure to get all admins (getAllAdmins)
+- [x] Update NotesSection component with mention helper text
+- [x] Add mention highlighting in note display (blue badges)
+- [x] Write vitest tests for mention parsing and notifications (13 tests, all passing)

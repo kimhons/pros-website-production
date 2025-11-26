@@ -2,8 +2,10 @@ import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { protectedProcedure, adminProcedure, router } from "../../_core/trpc";
 import { getDb } from "../../db";
-import { assessments, assessmentResponses, applications, assessmentNotes, users, jobs } from "../../../drizzle/schema";
+import { assessments, assessmentResponses, applications, assessmentNotes, assessmentNoteMentions, users, jobs } from "../../../drizzle/schema";
 import { eq, and, desc, isNull, isNotNull, sql } from "drizzle-orm";
+import { extractMentions } from "../../utils/mentions";
+import { notifyOwner } from "../../_core/notification";
 import { 
   assessmentQuestions, 
   idealProfiles, 
@@ -873,15 +875,54 @@ export const assessmentRouter = router({
         throw new TRPCError({ code: 'FORBIDDEN', message: 'Only admins can add notes' });
       }
 
+      // Insert note
       const result = await db.insert(assessmentNotes).values({
         assessmentId: input.assessmentId,
         adminId: ctx.user.id,
         note: input.note
       });
 
+      const noteId = Number(result[0].insertId);
+
+      // Parse mentions from note text
+      const mentionedUsernames = extractMentions(input.note);
+      
+      if (mentionedUsernames.length > 0) {
+        // Find mentioned users by name (case-insensitive)
+        const mentionedUsers = await db
+          .select({ id: users.id, name: users.name, email: users.email })
+          .from(users)
+          .where(
+            sql`LOWER(${users.name}) IN (${sql.join(mentionedUsernames.map(u => sql`LOWER(${u})`), sql`, `)})`
+          );
+
+        // Store mentions
+        if (mentionedUsers.length > 0) {
+          await db.insert(assessmentNoteMentions).values(
+            mentionedUsers.map(user => ({
+              noteId,
+              mentionedUserId: user.id
+            }))
+          );
+
+          // Send notifications to mentioned users
+          for (const user of mentionedUsers) {
+            try {
+              await notifyOwner({
+                title: `You were mentioned in an assessment note`,
+                content: `${ctx.user.name} mentioned you in a note on assessment #${input.assessmentId}:\n\n${input.note.substring(0, 200)}${input.note.length > 200 ? '...' : ''}`
+              });
+            } catch (error) {
+              console.error(`Failed to notify user ${user.id}:`, error);
+            }
+          }
+        }
+      }
+
       return {
         success: true,
-        noteId: Number(result[0].insertId)
+        noteId,
+        mentionsCount: mentionedUsernames.length
       };
     }),
 
@@ -985,6 +1026,31 @@ export const assessmentRouter = router({
         .where(eq(assessmentNotes.id, input.noteId));
 
       return { success: true };
+    }),
+
+  /**
+   * Get all admin users for mention autocomplete
+   */
+  getAllAdmins: protectedProcedure
+    .query(async ({ ctx }) => {
+      const db = await getDb();
+      if (!db) throw new Error("Database not available");
+
+      // Verify user is admin
+      if (ctx.user.role !== 'admin') {
+        throw new TRPCError({ code: 'FORBIDDEN', message: 'Only admins can view admin list' });
+      }
+
+      const admins = await db
+        .select({
+          id: users.id,
+          name: users.name,
+          email: users.email
+        })
+        .from(users)
+        .where(eq(users.role, 'admin'));
+
+      return admins;
     }),
 
   /**
