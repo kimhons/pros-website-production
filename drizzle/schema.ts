@@ -524,3 +524,18 @@ export const notificationLog = mysqlTable("notificationLog", {
 
 export type NotificationLog = typeof notificationLog.$inferSelect;
 export type InsertNotificationLog = typeof notificationLog.$inferInsert;
+
+/**
+ * Email Click Tracking - Track when users click on job links in emails
+ */
+export const emailClicks = mysqlTable("emailClicks", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(), // User who clicked
+  jobId: int("jobId").notNull(), // Job that was clicked
+  emailType: varchar("emailType", { length: 50 }).notNull(), // 'weekly_digest', 'admin_alert', 'instant_match'
+  trackingId: varchar("trackingId", { length: 64 }).notNull().unique(), // Unique tracking identifier
+  clickedAt: timestamp("clickedAt").defaultNow().notNull(),
+});
+
+export type EmailClick = typeof emailClicks.$inferSelect;
+export type InsertEmailClick = typeof emailClicks.$inferInsert;

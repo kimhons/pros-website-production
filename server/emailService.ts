@@ -277,6 +277,7 @@ interface JobMatchData {
   employmentType: string;
   matchScore: number;
   matchReasons: string[];
+  trackableUrl?: string; // Optional trackable URL for click tracking
 }
 
 /**
@@ -357,17 +358,40 @@ export async function sendWeeklyDigest(userId: number): Promise<boolean> {
       return false;
     }
 
-    // Prepare job data
-    const jobData: JobMatchData[] = highMatches.map(m => ({
-      jobId: m.jobId,
-      jobTitle: m.jobTitle,
-      department: m.department,
-      location: m.location,
-      employmentType: m.employmentType,
-      matchScore: typeof m.matchScore === 'string' ? parseFloat(m.matchScore) : m.matchScore,
-      matchReasons: m.matchReasons ? JSON.parse(m.matchReasons) : [],
-    }));
+    // Prepare job data with trackable URLs
+    const { generateTrackableJobUrl } = await import('./clickTracking');
+    const { emailClicks } = await import('../drizzle/schema');
+    
+    const jobData: JobMatchData[] = [];
+    const trackingRecords = [];
+    
+    for (const m of highMatches) {
+      const { url, trackingId } = generateTrackableJobUrl(m.jobId, userId, 'weekly_digest');
+      
+      jobData.push({
+        jobId: m.jobId,
+        jobTitle: m.jobTitle,
+        department: m.department,
+        location: m.location,
+        employmentType: m.employmentType,
+        matchScore: typeof m.matchScore === 'string' ? parseFloat(m.matchScore) : m.matchScore,
+        matchReasons: m.matchReasons ? JSON.parse(m.matchReasons) : [],
+        trackableUrl: url,
+      });
+      
+      // Store tracking record for later insertion
+      trackingRecords.push({
+        userId,
+        jobId: m.jobId,
+        emailType: 'weekly_digest',
+        trackingId,
+        clickedAt: null as any, // Will be set when clicked
+      });
+    }
 
+    // Insert tracking records (without clickedAt, which will be set on click)
+    // Note: We'll insert these when the email is actually sent
+    
     // Generate HTML email
     const htmlContent = generateWeeklyDigestHTML(user.name || 'Candidate', jobData);
 
@@ -379,6 +403,13 @@ export async function sendWeeklyDigest(userId: number): Promise<boolean> {
     });
 
     if (sent) {
+      // Insert tracking records now that email is sent
+      if (trackingRecords.length > 0) {
+        // Remove clickedAt from tracking records before insertion
+        const recordsToInsert = trackingRecords.map(({ clickedAt, ...record }) => record);
+        await db.insert(emailClicks).values(recordsToInsert as any);
+      }
+      
       // Log the notification
       await db.insert(notificationLog).values({
         userId,
@@ -457,7 +488,7 @@ function generateWeeklyDigestHTML(userName: string, jobs: JobMatchData[]): strin
           ${job.matchReasons.slice(0, 3).map(reason => `<li>${reason}</li>`).join('')}
         </ul>
       </div>
-      <a href="https://pros-staffing.com/jobs/${job.jobId}" 
+      <a href="${job.trackableUrl || `https://pros-staffing.com/jobs/${job.jobId}`}" 
          style="display: inline-block; margin-top: 12px; background: #1e40af; color: white; padding: 10px 20px; text-decoration: none; border-radius: 4px; font-weight: 600;">
         View Job & Apply
       </a>

@@ -39,6 +39,10 @@ async function startServer() {
   // OAuth callback under /api/oauth/callback
   registerOAuthRoutes(app);
   
+  // Click tracking endpoint
+  const trackingRouter = await import('../trackingRouter');
+  app.use('/api/track', trackingRouter.default);
+  
   // tRPC API
   app.use(
     "/api/trpc",

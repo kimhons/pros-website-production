@@ -29,6 +29,8 @@ export default function EmailMonitoring() {
   // Fetch chart data
   const { data: trends } = trpc.admin.getEmailTrends.useQuery({ dateFilter: trendFilter });
   const { data: activityPattern } = trpc.admin.getEmailActivityPattern.useQuery();
+  const { data: ctrStats } = trpc.admin.getClickThroughStats.useQuery();
+  const { data: topClickedJobs } = trpc.admin.getTopClickedJobs.useQuery({ limit: 10 });
 
   const sendTestDigestMutation = trpc.admin.sendTestWeeklyDigests.useMutation({
     onSuccess: (result: { sent: number; failed: number }) => {
@@ -256,6 +258,80 @@ export default function EmailMonitoring() {
           </ResponsiveContainer>
         </CardContent>
       </Card>
+
+      {/* Click-Through Rate Metrics */}
+      <div className="grid gap-6 mb-8 md:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <TrendingUp className="h-5 w-5 text-blue-600" />
+              <CardTitle>Click-Through Rate (CTR)</CardTitle>
+            </div>
+            <CardDescription>Email engagement metrics</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-4">
+              <div className="flex items-center justify-between p-4 bg-blue-50 rounded-lg">
+                <div>
+                  <p className="text-sm text-gray-600">Overall CTR</p>
+                  <p className="text-3xl font-bold text-blue-600">{ctrStats?.ctr || 0}%</p>
+                </div>
+                <div className="text-right">
+                  <p className="text-sm text-gray-600">Total Clicks</p>
+                  <p className="text-2xl font-semibold text-gray-900">{ctrStats?.totalClicks || 0}</p>
+                </div>
+              </div>
+              
+              <div className="space-y-2">
+                <p className="text-sm font-medium text-gray-700">CTR by Email Type:</p>
+                {ctrStats?.byEmailType.map((type) => (
+                  <div key={type.emailType} className="flex items-center justify-between p-3 bg-gray-50 rounded">
+                    <span className="text-sm text-gray-700 capitalize">{type.emailType.replace('_', ' ')}</span>
+                    <div className="flex items-center gap-4">
+                      <span className="text-xs text-gray-500">{type.clicks}/{type.sent}</span>
+                      <span className="text-sm font-semibold text-gray-900">{type.ctr.toFixed(2)}%</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <BarChart3 className="h-5 w-5 text-green-600" />
+              <CardTitle>Top Clicked Jobs</CardTitle>
+            </div>
+            <CardDescription>Most engaging job postings</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-2">
+              {topClickedJobs && topClickedJobs.length > 0 ? (
+                topClickedJobs.map((job, index) => (
+                  <div key={job.jobId} className="flex items-center gap-3 p-3 bg-gray-50 rounded hover:bg-gray-100 transition-colors">
+                    <div className="flex-shrink-0 w-8 h-8 bg-green-600 text-white rounded-full flex items-center justify-center font-bold text-sm">
+                      {index + 1}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium text-gray-900 truncate">{job.jobTitle}</p>
+                      <p className="text-xs text-gray-500">{job.department} • {job.location}</p>
+                    </div>
+                    <div className="flex-shrink-0">
+                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
+                        {job.clickCount} clicks
+                      </span>
+                    </div>
+                  </div>
+                ))
+              ) : (
+                <p className="text-sm text-gray-500 text-center py-4">No click data available yet</p>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+      </div>
 
       {/* Filters and Actions */}
       <Card className="mb-8">

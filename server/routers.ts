@@ -926,6 +926,95 @@ export const appRouter = router({
           count,
         }));
       }),
+
+    // Email Monitoring: Get click-through rate statistics
+    getClickThroughStats: adminProcedure
+      .query(async () => {
+        const database = await db.getDb();
+        if (!database) return { totalSent: 0, totalClicks: 0, ctr: 0, byEmailType: [] };
+
+        const { notificationLog, emailClicks } = await import('../drizzle/schema');
+        const { isNotNull } = await import('drizzle-orm');
+
+        // Count total emails sent
+        const sentLogs = await database.select().from(notificationLog);
+        const totalSent = sentLogs.length;
+
+        // Count total clicks (only records with clickedAt set)
+        const clickLogs = await database.select().from(emailClicks).where(isNotNull(emailClicks.clickedAt));
+        const totalClicks = clickLogs.length;
+
+        const ctr = totalSent > 0 ? (totalClicks / totalSent) * 100 : 0;
+
+        // Calculate CTR by email type
+        const typeStats = new Map<string, { sent: number; clicks: number }>();
+        
+        sentLogs.forEach(log => {
+          const current = typeStats.get(log.type) || { sent: 0, clicks: 0 };
+          current.sent++;
+          typeStats.set(log.type, current);
+        });
+
+        clickLogs.forEach(click => {
+          const current = typeStats.get(click.emailType) || { sent: 0, clicks: 0 };
+          current.clicks++;
+          typeStats.set(click.emailType, current);
+        });
+
+        const byEmailType = Array.from(typeStats.entries()).map(([type, stats]) => ({
+          emailType: type,
+          sent: stats.sent,
+          clicks: stats.clicks,
+          ctr: stats.sent > 0 ? (stats.clicks / stats.sent) * 100 : 0,
+        }));
+
+        return {
+          totalSent,
+          totalClicks,
+          ctr: parseFloat(ctr.toFixed(2)),
+          byEmailType,
+        };
+      }),
+
+    // Email Monitoring: Get top clicked jobs
+    getTopClickedJobs: adminProcedure
+      .input(z.object({ limit: z.number().default(10) }))
+      .query(async ({ input }) => {
+        const database = await db.getDb();
+        if (!database) return [];
+
+        const { emailClicks, jobs } = await import('../drizzle/schema');
+        const { isNotNull, eq, desc, sql } = await import('drizzle-orm');
+
+        // Get click counts per job
+        const clickCounts = await database
+          .select({
+            jobId: emailClicks.jobId,
+            clickCount: sql<number>`count(*)`
+          })
+          .from(emailClicks)
+          .where(isNotNull(emailClicks.clickedAt))
+          .groupBy(emailClicks.jobId)
+          .orderBy(desc(sql`count(*)`))  
+          .limit(input.limit);
+
+        // Get job details
+        const topJobs = [];
+        for (const { jobId, clickCount } of clickCounts) {
+          const jobResult = await database.select().from(jobs).where(eq(jobs.id, jobId)).limit(1);
+          if (jobResult.length > 0) {
+            topJobs.push({
+              jobId,
+              jobTitle: jobResult[0].title,
+              department: jobResult[0].department,
+              location: jobResult[0].location,
+              clickCount: Number(clickCount),
+            });
+          }
+        }
+
+        return topJobs;
+      }),
   }),
 
   // AI Chat Assistant (public)

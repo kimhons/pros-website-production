@@ -1189,3 +1189,28 @@
   - [x] Test data aggregation accuracy
   - [x] Test chart rendering
   - [x] Verify responsive behavior
+
+
+## Email Click Tracking
+- [x] Database schema for click tracking
+  - [x] Create emailClicks table (userId, jobId, emailType, clickedAt, trackingId)
+  - [x] Add indexes for performance
+  - [x] Push schema changes
+- [x] Generate trackable links
+  - [x] Create tracking URL generator function
+  - [x] Generate unique tracking IDs
+  - [x] Update email templates with trackable links
+- [x] Click event logging
+  - [x] Create click tracking endpoint (/api/track/click/:trackingId)
+  - [x] Log click events to database
+  - [x] Redirect to actual job page
+- [x] Analytics integration
+  - [x] Add click-through rate to email statistics
+  - [x] Create top clicked jobs report
+  - [x] Add CTR chart to monitoring dashboard
+  - [x] Show engagement metrics per email type
+- [x] Testing
+  - [x] Test tracking URL generation
+  - [x] Test click event logging
+  - [x] Test redirect functionality
+  - [x] Verify analytics accuracy
