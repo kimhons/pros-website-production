@@ -8,7 +8,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
 import { AlertCircle, CheckCircle2, Clock, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { assessmentQuestions } from "../../../shared/assessmentQuestions";
+// assessmentQuestions will come from the API response
 
 export default function Assessment() {
   const { assessmentId } = useParams<{ assessmentId: string }>();
@@ -60,12 +60,13 @@ export default function Assessment() {
 
       // Set current question to first unanswered or last answered
       const answeredQuestions = Object.keys(responseMap).map(Number).sort((a, b) => a - b);
+      const totalQuestions = assessmentData.selectedQuestions?.length || 60;
       if (answeredQuestions.length > 0) {
         const lastAnswered = answeredQuestions[answeredQuestions.length - 1];
-        if (lastAnswered < 50) {
+        if (lastAnswered < totalQuestions) {
           setCurrentQuestionIndex(lastAnswered); // Next unanswered
         } else {
-          setCurrentQuestionIndex(49); // Last question
+          setCurrentQuestionIndex(totalQuestions - 1); // Last question
         }
       }
     }
@@ -87,9 +88,11 @@ export default function Assessment() {
     setSelectedOption(responses[currentQuestionNumber] || "");
   }, [currentQuestionIndex, responses]);
 
-  const currentQuestion = assessmentQuestions[currentQuestionIndex];
+  // Use selected questions from assessment data
+  const selectedQuestions = assessmentData?.selectedQuestions || [];
+  const currentQuestion = selectedQuestions[currentQuestionIndex];
   const currentQuestionNumber = currentQuestionIndex + 1;
-  const totalQuestions = assessmentQuestions.length;
+  const totalQuestions = selectedQuestions.length;
   const progressPercentage = (Object.keys(responses).length / totalQuestions) * 100;
 
   const formatTime = (seconds: number) => {

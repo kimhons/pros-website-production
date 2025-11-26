@@ -342,6 +342,7 @@ export const assessments = mysqlTable("assessments", {
   invitationSentAt: timestamp("invitationSentAt"), // When invitation email was sent
   reminderSentAt: timestamp("reminderSentAt"), // When reminder email was sent
   expiresAt: timestamp("expiresAt"), // When assessment expires (14 days from invitation by default)
+  selectedQuestions: text("selectedQuestions"), // JSON array of 60 randomly selected question IDs for this assessment
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 });
@@ -395,3 +396,22 @@ export const assessmentResponses = mysqlTable("assessmentResponses", {
 
 export type AssessmentResponse = typeof assessmentResponses.$inferSelect;
 export type InsertAssessmentResponse = typeof assessmentResponses.$inferInsert;
+
+/**
+ * Assessment Templates - Reusable assessment configurations for different roles
+ */
+export const assessmentTemplates = mysqlTable("assessmentTemplates", {
+  id: int("id").autoincrement().primaryKey(),
+  name: varchar("name", { length: 255 }).notNull(),
+  description: text("description"),
+  role: mysqlEnum("role", ["Medical Physicist", "Dosimetrist", "Radiation Therapist", "Clinical Coordinator", "General"]).notNull(),
+  questionIds: text("questionIds").notNull(), // JSON array of question IDs (1-50)
+  isActive: int("isActive").default(1).notNull(), // 1 = active, 0 = inactive
+  usageCount: int("usageCount").default(0).notNull(), // Track how many times template has been used
+  createdBy: int("createdBy").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type AssessmentTemplate = typeof assessmentTemplates.$inferSelect;
+export type InsertAssessmentTemplate = typeof assessmentTemplates.$inferInsert;

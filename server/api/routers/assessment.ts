@@ -6,6 +6,7 @@ import { assessments, assessmentResponses, applications, assessmentNotes, assess
 import { eq, and, desc, isNull, isNotNull, sql } from "drizzle-orm";
 import { extractMentions } from "../../utils/mentions";
 import { notifyOwner } from "../../_core/notification";
+import { selectRandomQuestions } from "../../utils/questionSelection";
 import { 
   assessmentQuestions, 
   idealProfiles, 
@@ -169,12 +170,16 @@ export const assessmentRouter = router({
         return existing[0];
       }
 
-      // Create new assessment
+      // Select 60 random questions (6 per dimension)
+      const selectedQuestions = selectRandomQuestions();
+      
+      // Create new assessment with selected questions
       const result = await db.insert(assessments).values({
         applicationId: input.applicationId,
         userId: ctx.user.id,
         jobId: input.jobId,
-        status: "in_progress"
+        status: "in_progress",
+        selectedQuestions: JSON.stringify(selectedQuestions)
       });
 
       const assessmentId = Number((result as any)[0].insertId);
@@ -274,6 +279,11 @@ export const assessmentRouter = router({
         .where(eq(assessmentResponses.assessmentId, input.assessmentId))
         .orderBy(assessmentResponses.questionNumber);
 
+      // Parse selected questions from JSON
+      const selectedQuestions = assessment[0].selectedQuestions
+        ? JSON.parse(assessment[0].selectedQuestions as string)
+        : assessmentQuestions; // Fallback to all questions for old assessments
+
       // Check if expired
       const now = new Date();
       const expiresAt = assessment[0].expiresAt;
@@ -282,6 +292,7 @@ export const assessmentRouter = router({
       return {
         assessment: assessment[0],
         responses,
+        selectedQuestions,
         isExpired,
         expiresAt,
         daysUntilExpiration: expiresAt

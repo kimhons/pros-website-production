@@ -326,7 +326,23 @@
   - [ ] Test application review
 
 ## Personality/Behavioral Assessment System
-- [ ] Research assessment framework for radiation oncology professionals
+- [x] Research assessment framework for radiation oncology professionals
+
+## Phase 13: Enhanced Assessment System (300 Questions → Select 60)
+- [x] Revise architecture: 30 questions per dimension (300 total)
+- [x] Each assessment randomly selects 60 questions (6 per dimension)
+- [x] Add selectedQuestions JSON field to assessments table
+- [x] Push database schema changes (migration 0016)
+- [x] Expand assessmentQuestions.ts from 50 to 300 questions (30 per dimension)
+- [x] Generated 250 new clinical scenario questions using AI
+- [x] Fixed dimension name inconsistencies across all questions
+- [x] Renumbered all questions sequentially (1-300)
+- [x] Create question selection algorithm (random 6 from each dimension's 30)
+- [x] Created questionSelection utility with Fisher-Yates shuffle
+- [x] Update startAssessment to generate and store selected question set
+- [x] Update getAssessment to return selected questions for the assessment
+- [x] Update Assessment.tsx to use assessment's selected questions
+- [x] Write vitest tests for question selection algorithm (8 tests, all passing)
   - [ ] Review literature on personality traits in healthcare
   - [ ] Identify key competencies for radiation oncology roles
   - [ ] Design 10 assessment dimensions
@@ -548,3 +564,18 @@
 - [x] Add "Clear Selection" button
 - [x] Implement toggleSelection and toggleSelectAll functions
 - [x] Write vitest tests for batch operations (9 tests, all passing)
+
+## Phase 13: Enhanced Assessment System (300 Questions → Select 60)
+- [ ] Revise architecture: 30 questions per dimension (300 total)
+- [ ] Each assessment randomly selects 60 questions (6 per dimension)
+- [ ] Add selectedQuestions JSON field to assessments table
+- [ ] Push database schema changes
+- [ ] Expand assessmentQuestions.ts from 50 to 300 questions (30 per dimension)
+- [ ] Create question selection algorithm (random 6 from each dimension's 30)
+- [ ] Update startAssessment to generate and store selected question set
+- [ ] Update getAssessment to return selected questions for the assessment
+- [ ] Update Assessment.tsx to use assessment's selected questions
+- [ ] Update saveResponse to validate against selected questions
+- [ ] Update completeAssessment to work with 60-question format
+- [ ] Write vitest tests for question selection algorithm
+- [ ] Test complete assessment flow with random questions
