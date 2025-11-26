@@ -101,12 +101,8 @@ export default function JobDetail() {
         lastName: formData.lastName,
         email: formData.email,
         phone: formData.phone,
-        resumeFile: {
-          name: "resume.pdf",
-          data: "", // Will use resumeUrl from profile
-          type: "application/pdf",
-        },
         resumeUrl: user.resumeUrl, // Pass profile resume URL
+        resumeFileName: user.resumeFileName || "resume.pdf", // Pass profile resume filename
         coverLetter: formData.coverLetter || undefined,
         yearsExperience: formData.yearsExperience ? parseInt(formData.yearsExperience) : undefined,
         currentClearance: formData.currentClearance || undefined,

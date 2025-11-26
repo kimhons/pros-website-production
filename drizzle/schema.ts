@@ -96,6 +96,7 @@ export const applications = mysqlTable("applications", {
   email: varchar("email", { length: 320 }).notNull(),
   phone: varchar("phone", { length: 20 }).notNull(),
   resumeUrl: varchar("resumeUrl", { length: 500 }).notNull(), // S3 URL
+  resumeFileName: varchar("resumeFileName", { length: 255 }), // Original filename
   coverLetter: text("coverLetter"),
   yearsExperience: int("yearsExperience"),
   currentClearance: varchar("currentClearance", { length: 50 }),

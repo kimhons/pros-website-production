@@ -1,0 +1,1 @@
+ALTER TABLE `applications` ADD `resumeFileName` varchar(255);

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { trpc } from '@/lib/trpc';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Upload, FileText, Trash2, Download, Loader2 } from 'lucide-react';
+import { Upload, FileText, Trash2, Download, Loader2, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
 
 export function ResumeUpload() {
@@ -33,6 +33,20 @@ export function ResumeUpload() {
     },
     onError: (error) => {
       toast.error(error.message || 'Failed to delete resume');
+    },
+  });
+
+  // Parse resume mutation
+  const parseMutation = trpc.profile.parseResume.useMutation({
+    onSuccess: (data) => {
+      toast.success('Resume parsed successfully! Your profile has been updated.');
+      // Optionally show what was extracted
+      if (data.data) {
+        console.log('Extracted data:', data.data);
+      }
+    },
+    onError: (error) => {
+      toast.error(error.message || 'Failed to parse resume');
     },
   });
 
@@ -125,6 +139,19 @@ export function ResumeUpload() {
                     Download
                   </Button>
                 </a>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => parseMutation.mutate({ resumeUrl: resumeData.resumeUrl! })}
+                  disabled={parseMutation.isPending}
+                >
+                  {parseMutation.isPending ? (
+                    <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                  ) : (
+                    <Sparkles className="h-4 w-4 mr-2" />
+                  )}
+                  Parse
+                </Button>
                 <Button
                   variant="outline"
                   size="sm"

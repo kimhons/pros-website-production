@@ -5,6 +5,9 @@ import { publicProcedure, protectedProcedure, router } from "./_core/trpc";
 import { z } from "zod";
 import * as db from "./db";
 import { storagePut } from "./storage";
+import { applications, jobs, users } from "../drizzle/schema";
+import { eq, and } from "drizzle-orm";
+import { invokeLLM } from "./_core/llm";
 import * as ai from "./_core/ai";
 import { notifyNewApplication, notifyNewContact } from "./notificationService";
 import { generateCapabilityStatementPDF } from "./capabilityStatement";
@@ -124,8 +127,9 @@ export const appRouter = router({
           name: z.string(),
           data: z.string(), // base64 encoded
           type: z.string(),
-        }),
+        }).optional(), // Optional: can use existing resume from profile
         resumeUrl: z.string().optional(), // Optional: use existing resume URL from profile
+        resumeFileName: z.string().optional(), // Optional: filename of existing resume
         coverLetter: z.string().optional(),
         yearsExperience: z.number().optional(),
         currentClearance: z.string().optional(),
@@ -134,11 +138,14 @@ export const appRouter = router({
       .mutation(async ({ input }) => {
         // Use profile resume URL if provided, otherwise upload new resume
         let resumeUrl: string;
+        let resumeFileName: string;
         
-        if (input.resumeUrl) {
+        if (input.resumeUrl && input.resumeFileName) {
+          // Use existing resume from profile
           resumeUrl = input.resumeUrl;
-        } else {
-          // Upload resume to S3
+          resumeFileName = input.resumeFileName;
+        } else if (input.resumeFile) {
+          // Upload new resume to S3
           const resumeBuffer = Buffer.from(input.resumeFile.data, 'base64');
           const timestamp = Date.now();
           const sanitizedName = input.resumeFile.name.replace(/[^a-zA-Z0-9.-]/g, '_');
@@ -150,6 +157,12 @@ export const appRouter = router({
             input.resumeFile.type
           );
           resumeUrl = result.url;
+          resumeFileName = input.resumeFile.name;
+        } else {
+          throw new TRPCError({
+            code: 'BAD_REQUEST',
+            message: 'Either resumeFile or resumeUrl must be provided'
+          });
         }
 
         // Create application record
@@ -160,6 +173,7 @@ export const appRouter = router({
           email: input.email,
           phone: input.phone,
           resumeUrl,
+          resumeFileName,
           coverLetter: input.coverLetter,
           yearsExperience: input.yearsExperience,
           currentClearance: input.currentClearance,
@@ -195,6 +209,62 @@ export const appRouter = router({
       .input(z.object({ jobId: z.number() }))
       .query(async ({ input }) => {
         return await db.getApplicationsByJobId(input.jobId);
+      }),
+
+    // Admin: Get all candidate resumes
+    getAllResumes: adminProcedure
+      .input(z.object({
+        jobId: z.number().optional(),
+        status: z.enum(["new", "reviewing", "interview", "offer", "rejected", "hired"]).optional(),
+        search: z.string().optional(),
+      }).optional())
+      .query(async ({ input }) => {
+        const database = await db.getDb();
+        if (!database) return [];
+
+        let query = database.select({
+          id: applications.id,
+          firstName: applications.firstName,
+          lastName: applications.lastName,
+          email: applications.email,
+          phone: applications.phone,
+          resumeUrl: applications.resumeUrl,
+          resumeFileName: applications.resumeFileName,
+          jobId: applications.jobId,
+          jobTitle: jobs.title,
+          status: applications.status,
+          submittedAt: applications.submittedAt,
+        })
+        .from(applications)
+        .leftJoin(jobs, eq(applications.jobId, jobs.id));
+
+        // Apply filters
+        const conditions = [];
+        if (input?.jobId) {
+          conditions.push(eq(applications.jobId, input.jobId));
+        }
+        if (input?.status) {
+          conditions.push(eq(applications.status, input.status));
+        }
+
+        if (conditions.length > 0) {
+          query = query.where(and(...conditions)) as any;
+        }
+
+        let results = await query;
+
+        // Apply search filter (client-side for simplicity)
+        if (input?.search) {
+          const searchLower = input.search.toLowerCase();
+          results = results.filter((r: any) => 
+            r.firstName.toLowerCase().includes(searchLower) ||
+            r.lastName.toLowerCase().includes(searchLower) ||
+            r.email.toLowerCase().includes(searchLower) ||
+            (r.jobTitle && r.jobTitle.toLowerCase().includes(searchLower))
+          );
+        }
+
+        return results;
       }),
 
     // Admin: Update application status
@@ -753,8 +823,100 @@ export const appRouter = router({
       }),
 
     // Protected: Delete user's resume
-    deleteResume: protectedProcedure
-      .mutation(async ({ ctx }) => {
+        // Parse resume with AI to extract information
+    parseResume: protectedProcedure
+      .input(z.object({
+        resumeUrl: z.string(),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        try {
+          // Download resume content (assuming PDF text extraction)
+          // For production, you'd want to use a PDF parsing library
+          // For now, we'll use AI to extract structured data from the resume URL
+          
+          const response = await invokeLLM({
+            messages: [
+              {
+                role: "system",
+                content: "You are a resume parsing assistant. Extract structured information from resumes."
+              },
+              {
+                role: "user",
+                content: [
+                  {
+                    type: "text",
+                    text: "Please analyze this resume and extract the following information: full name, email, phone, job title, organization/current employer, years of experience, credentials/certifications, specialty/field, and a brief professional bio. Return the data in JSON format."
+                  },
+                  {
+                    type: "file_url",
+                    file_url: {
+                      url: input.resumeUrl,
+                      mime_type: "application/pdf"
+                    }
+                  }
+                ]
+              }
+            ],
+            response_format: {
+              type: "json_schema",
+              json_schema: {
+                name: "resume_data",
+                strict: true,
+                schema: {
+                  type: "object",
+                  properties: {
+                    fullName: { type: "string", description: "Candidate's full name" },
+                    email: { type: "string", description: "Email address" },
+                    phone: { type: "string", description: "Phone number" },
+                    jobTitle: { type: "string", description: "Current or most recent job title" },
+                    organization: { type: "string", description: "Current or most recent employer" },
+                    yearsExperience: { type: "integer", description: "Total years of professional experience" },
+                    credentials: { type: "string", description: "Professional credentials and certifications" },
+                    specialty: { type: "string", description: "Professional specialty or field" },
+                    bio: { type: "string", description: "Brief professional summary" },
+                  },
+                  required: ["fullName"],
+                  additionalProperties: false,
+                },
+              },
+            },
+          });
+
+          const content = response.choices[0].message.content;
+          if (typeof content !== 'string') {
+            throw new Error('Invalid response format from LLM');
+          }
+          const parsedData = JSON.parse(content);
+
+          // Update user profile with parsed data
+          const database = await db.getDb();
+          if (database) {
+            await database.update(users)
+              .set({
+                jobTitle: parsedData.jobTitle || undefined,
+                organization: parsedData.organization || undefined,
+                yearsExperience: parsedData.yearsExperience || undefined,
+                credentials: parsedData.credentials || undefined,
+                specialty: parsedData.specialty || undefined,
+                bio: parsedData.bio || undefined,
+              })
+              .where(eq(users.id, ctx.user.id));
+          }
+
+          return {
+            success: true,
+            data: parsedData,
+          };
+        } catch (error) {
+          console.error("Resume parsing error:", error);
+          throw new TRPCError({
+            code: 'INTERNAL_SERVER_ERROR',
+            message: 'Failed to parse resume'
+          });
+        }
+      }),
+
+    deleteResume: protectedProcedure.mutation(async ({ ctx }) => {
         // Note: We're not deleting from S3 to preserve historical data
         // Just removing the reference from the database
         await db.updateUser(ctx.user.id, {

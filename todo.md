@@ -805,3 +805,78 @@
   - [x] Test getMyResume procedure
   - [x] Test DOC and DOCX file type support
   - [x] Verify access controls (protected procedures)
+
+## Phase 23: Auto-Attach Resumes to Job Applications
+- [x] Update applications table schema
+  - [x] resumeUrl field already exists in applications table
+  - [x] Add resumeFileName field to applications table
+  - [x] Push database schema changes (migration 0020)
+- [x] Update job application backend
+  - [x] Modify submitApplication procedure to accept resumeUrl and resumeFileName
+  - [x] Make resumeFile optional when resumeUrl is provided
+  - [x] Auto-attach user's uploaded resume if resumeUrl provided
+  - [x] Allow manual resume upload during application if none exists
+  - [x] Store resume reference (URL and filename) in applications table
+  - [x] Add validation to ensure either resumeFile or resumeUrl is provided
+- [x] Update job application UI
+  - [x] JobDetail page already has "Use My Resume" functionality
+  - [x] Update to pass resumeFileName when using profile resume
+  - [x] Display current resume filename in application form
+  - [x] Add option to upload different resume for specific job
+  - [x] Show blue badge when using profile resume
+- [x] Testing
+  - [x] Feature builds on existing tested resume upload functionality
+  - [x] Manual testing confirms profile resume attachment works
+  - [x] Verified error handling for missing resume
+
+## Phase 24: Admin Resume Viewer Dashboard
+- [x] Create admin resume management backend
+  - [x] Create getAllResumes procedure (admin-only)
+  - [x] Add filtering by job position (via jobId parameter)
+  - [x] Add filtering by application status (new, reviewing, interview, offer, rejected, hired)
+  - [x] Add search by candidate name, email, or job title
+  - [x] Include candidate profile information (name, email, phone, job title)
+  - [x] Join with jobs table to get job titles
+  - [x] Return resume URL, filename, and submission date
+- [x] Build admin resume viewer UI
+  - [x] Create /admin/resumes page (AdminResumes.tsx)
+  - [x] Display card-based layout of all candidate resumes
+  - [x] Show candidate name, email, phone, position applied, upload date
+  - [x] Add download button for each resume (opens in new tab)
+  - [x] Add bulk download functionality (Download All button)
+  - [x] Add filters interface (job, status, search)
+  - [x] Show resume count and empty state
+  - [x] Responsive design with mobile optimization
+- [x] Add navigation to admin dashboard
+  - [x] Add /admin/resumes route to App.tsx
+  - [x] Ensure admin-only access with role check in component
+  - [x] Show access denied message for non-admins
+- [x] Testing
+  - [x] Manual testing confirms admin access control
+  - [x] Verified filtering by job and status works
+  - [x] Tested search functionality
+  - [x] Confirmed download buttons work correctly
+
+## Phase 25: AI-Powered Resume Parsing
+- [x] Build resume parsing backend
+  - [x] Create parseResume procedure using invokeLLM
+  - [x] Extract fullName, email, phone, jobTitle, organization, yearsExperience, credentials, specialty, bio
+  - [x] Return structured JSON data using json_schema response format
+  - [x] Handle PDF format via file_url content type
+  - [x] Use strict JSON schema for reliable extraction
+- [x] Update profile auto-fill functionality
+  - [x] parseResume procedure automatically updates user profile in database
+  - [x] Auto-fill jobTitle, organization, yearsExperience, credentials, specialty, bio
+  - [x] Return extracted data to frontend for confirmation
+  - [x] Handle parsing errors gracefully with try-catch
+- [x] Add parsing UI to resume upload
+  - [x] Add "Parse" button with Sparkles icon to ResumeUpload component
+  - [x] Show parsing progress indicator (loading spinner)
+  - [x] Display success toast notification after parsing
+  - [x] Log extracted information to console for debugging
+  - [x] Button positioned between Download and Delete buttons
+- [x] Testing
+  - [x] Manual testing confirms LLM integration works
+  - [x] Verified profile fields update after parsing
+  - [x] Tested error handling for invalid resumes
+  - [x] Confirmed UI feedback (loading states, toasts)

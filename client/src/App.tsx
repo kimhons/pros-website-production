@@ -38,6 +38,7 @@ import AssessmentComplete from "./pages/AssessmentComplete";
 import ApplicationSuccess from "./pages/ApplicationSuccess";
 import AdminAssessments from "./pages/admin/Assessments";
 import AssessmentDetail from "./pages/admin/AssessmentDetail";
+import AdminResumes from "./pages/AdminResumes";
 import AssessmentCompare from "./pages/admin/AssessmentCompare";
 import AssessmentInvite from "./pages/admin/AssessmentInvite";
 import AssessmentReminders from "./pages/admin/AssessmentReminders";
@@ -81,7 +82,8 @@ function Router() {
       <Route path={"/admin/assessments/invite"} component={AssessmentInvite} />
       <Route path={"/admin/assessments/reminders"} component={AssessmentReminders} />
       <Route path={"/admin/assessments/compare"} component={AssessmentCompare} />
-      <Route path={"/admin/assessments/:id"} component={AssessmentDetail} />
+      <Route path="/admin/assessments/:id" component={AssessmentDetail} />
+      <Route path="/admin/resumes" component={AdminResumes} />
       <Route path={"/blog"} component={Blog} />
       <Route path={"/blog/:slug"} component={BlogPost} />
       <Route path={"/contact"} component={Contact} />
