@@ -41,6 +41,18 @@ router.get('/click/:trackingId', async (req, res) => {
         .where(eq(emailClicks.id, tracking.id));
 
       console.log(`[Tracking] Click logged: User ${tracking.userId} clicked job ${tracking.jobId} from ${tracking.emailType}`);
+      
+      // Trigger preference learning asynchronously (don't block redirect)
+      (async () => {
+        try {
+          const { analyzeClickPatterns, adjustMatchingWeights } = await import('./preferenceLearning');
+          await analyzeClickPatterns(tracking.userId);
+          await adjustMatchingWeights(tracking.userId);
+          console.log(`[Tracking] Updated preferences for user ${tracking.userId}`);
+        } catch (error) {
+          console.error(`[Tracking] Error updating preferences for user ${tracking.userId}:`, error);
+        }
+      })();
     }
 
     // Redirect to the actual job page

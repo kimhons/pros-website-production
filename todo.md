@@ -1214,3 +1214,31 @@
   - [x] Test click event logging
   - [x] Test redirect functionality
   - [x] Verify analytics accuracy
+
+
+## AI Matching Refinement with Click Data
+- [x] Click pattern analysis
+  - [x] Create userPreferences table (userId, preferredDepartments, preferredLocations, preferredEmploymentTypes, clickedJobIds, skippedJobIds)
+  - [x] Analyze click vs. skip patterns from email tracking data
+  - [x] Calculate click-through rate per match score range
+  - [x] Identify jobs clicked despite lower match scores
+- [x] Dynamic weight adjustment
+  - [x] Create matchingWeights table (userId, skillsWeight, experienceWeight, educationWeight, updatedAt)
+  - [x] Calculate optimal weights based on click patterns
+  - [x] Adjust weights when candidates consistently click lower-scored jobs
+  - [x] Store personalized weights per user
+- [x] Preference learning
+  - [x] Extract department preferences from clicked jobs
+  - [x] Extract location preferences from clicked jobs
+  - [x] Extract employment type preferences from clicked jobs
+  - [x] Build preference profile for each candidate
+- [x] Recommendation refinement
+  - [x] Update calculateJobMatch to use personalized weights
+  - [x] Apply preference boosts to matching scores
+  - [x] Re-rank recommendations based on learned preferences
+  - [x] Add "Why we recommend this" explanations
+- [x] Testing
+  - [x] Test click pattern analysis accuracy
+  - [x] Test weight adjustment algorithm
+  - [x] Test preference extraction
+  - [x] Verify improved recommendation quality

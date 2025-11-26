@@ -1928,6 +1928,24 @@ export const appRouter = router({
         const matchCount = await matchingService.calculateMatchesForCandidate(ctx.user.id);
         return { success: true, matchCount };
       }),
+
+    // Protected: Analyze click patterns and update preferences
+    updatePreferences: protectedProcedure
+      .mutation(async ({ ctx }) => {
+        const { analyzeClickPatterns, adjustMatchingWeights } = await import('./preferenceLearning');
+        await analyzeClickPatterns(ctx.user.id);
+        await adjustMatchingWeights(ctx.user.id);
+        return { success: true };
+      }),
+
+    // Protected: Get user's learned preferences
+    getMyPreferences: protectedProcedure
+      .query(async ({ ctx }) => {
+        const { getUserPreferences, getMatchingWeights } = await import('./preferenceLearning');
+        const preferences = await getUserPreferences(ctx.user.id);
+        const weights = await getMatchingWeights(ctx.user.id);
+        return { preferences, weights };
+      }),
   }),
 });
 

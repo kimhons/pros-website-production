@@ -539,3 +539,35 @@ export const emailClicks = mysqlTable("emailClicks", {
 
 export type EmailClick = typeof emailClicks.$inferSelect;
 export type InsertEmailClick = typeof emailClicks.$inferInsert;
+
+/**
+ * User Preferences - Learned preferences from click behavior
+ */
+export const userPreferences = mysqlTable("userPreferences", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull().unique(), // One preference record per user
+  preferredDepartments: text("preferredDepartments"), // JSON array of preferred departments
+  preferredLocations: text("preferredLocations"), // JSON array of preferred locations
+  preferredEmploymentTypes: text("preferredEmploymentTypes"), // JSON array of preferred employment types
+  clickedJobIds: text("clickedJobIds"), // JSON array of job IDs user clicked
+  skippedJobIds: text("skippedJobIds"), // JSON array of job IDs user skipped (shown but not clicked)
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type UserPreferences = typeof userPreferences.$inferSelect;
+export type InsertUserPreferences = typeof userPreferences.$inferInsert;
+
+/**
+ * Matching Weights - Personalized scoring weights per user
+ */
+export const matchingWeights = mysqlTable("matchingWeights", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull().unique(), // One weight record per user
+  skillsWeight: decimal("skillsWeight", { precision: 3, scale: 2 }).default("0.40").notNull(), // Default 40%
+  experienceWeight: decimal("experienceWeight", { precision: 3, scale: 2 }).default("0.35").notNull(), // Default 35%
+  educationWeight: decimal("educationWeight", { precision: 3, scale: 2 }).default("0.25").notNull(), // Default 25%
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type MatchingWeights = typeof matchingWeights.$inferSelect;
+export type InsertMatchingWeights = typeof matchingWeights.$inferInsert;

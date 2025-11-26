@@ -2,6 +2,7 @@ import { invokeLLM } from "./_core/llm";
 import { getDb } from "./db";
 import { users, jobs, workHistory, skills, education, jobMatches } from "../drizzle/schema";
 import { eq, and } from "drizzle-orm";
+import { getMatchingWeights, getUserPreferences } from "./preferenceLearning";
 
 /**
  * AI-Powered Job-to-Candidate Matching Service
@@ -134,13 +135,41 @@ Also provide 3-5 specific reasons why this candidate is a good (or poor) match.`
 
     const analysis = JSON.parse(content);
 
-    // Calculate weighted overall match score
-    // Skills: 40%, Experience: 35%, Education: 25%
-    const overallScore = (
-      analysis.skillsScore * 0.40 +
-      analysis.experienceScore * 0.35 +
-      analysis.educationScore * 0.25
+    // Get personalized weights for this user (learned from click behavior)
+    const weights = await getMatchingWeights(userId);
+    
+    // Calculate weighted overall match score using personalized weights
+    let overallScore = (
+      analysis.skillsScore * weights.skills +
+      analysis.experienceScore * weights.experience +
+      analysis.educationScore * weights.education
     );
+
+    // Apply preference boost if job matches learned preferences
+    const preferences = await getUserPreferences(userId);
+    if (preferences) {
+      let preferenceBoost = 0;
+      
+      // Boost if department matches preference
+      if (preferences.preferredDepartments.includes(jobData.department)) {
+        preferenceBoost += 5;
+      }
+      
+      // Boost if location matches preference
+      if (preferences.preferredLocations.includes(jobData.location)) {
+        preferenceBoost += 5;
+      }
+      
+      // Boost if employment type matches preference
+      if (preferences.preferredEmploymentTypes.includes(jobData.employmentType)) {
+        preferenceBoost += 3;
+      }
+      
+      if (preferenceBoost > 0) {
+        overallScore = Math.min(100, overallScore + preferenceBoost);
+        console.log(`[Matching] Applied +${preferenceBoost} preference boost for user ${userId} on job ${jobId}`);
+      }
+    }
 
     return {
       userId,

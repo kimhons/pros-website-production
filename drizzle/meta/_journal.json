@@ -176,6 +176,13 @@
       "when": 1764177518785,
       "tag": "0024_nasty_wendell_rand",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "5",
+      "when": 1764178132023,
+      "tag": "0025_smart_miracleman",
+      "breakpoints": true
     }
   ]
 }

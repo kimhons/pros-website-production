@@ -9,6 +9,7 @@ import { trpc } from "@/lib/trpc";
 import { Loader2, Upload, User, FileText, Briefcase, Award, Building2, GraduationCap, Wrench } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import PreferenceInsights from "@/components/PreferenceInsights";
 
 export default function Profile() {
   const { user, loading: authLoading, isAuthenticated } = useAuth();
@@ -599,6 +600,9 @@ export default function Profile() {
 
         {/* Email Preferences */}
         <EmailPreferencesCard />
+
+        {/* AI-Learned Preferences */}
+        <PreferenceInsights />
       </div>
     </div>
   );
