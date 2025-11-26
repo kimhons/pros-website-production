@@ -1631,3 +1631,54 @@
   - [x] Test with sample API responses
   - [x] Add error notifications for failed syncs
   - [x] Create sync health dashboard
+
+
+## Job Import System Enhancements
+- [ ] Automated Scheduling
+  - [ ] Create background worker for periodic syncing
+  - [ ] Implement cron-based scheduler
+  - [ ] Check sync frequency and last sync time
+  - [ ] Auto-sync active sources at configured intervals
+  - [ ] Add scheduler status monitoring
+- [ ] Field Mapping Rules Engine
+  - [ ] Create jobMappingRules table
+  - [ ] Build rule evaluation engine
+  - [ ] Add title transformation rules
+  - [ ] Add department/category mapping
+  - [ ] Add location normalization
+  - [ ] Create admin UI for managing rules
+- [ ] Import Source Templates
+  - [ ] Create jobImportTemplates table
+  - [ ] Define templates for Indeed Healthcare
+  - [ ] Define templates for LinkedIn Medical
+  - [ ] Define templates for ASTRO Career Center
+  - [ ] Add one-click template application
+  - [ ] Create template selection UI
+
+
+## Job Import System Enhancements ✅ COMPLETE
+- [x] Automated Scheduling
+  - [x] Create background worker service
+  - [x] Check active sources every hour
+  - [x] Auto-trigger sync based on frequency
+  - [x] Add scheduler status endpoint
+  - [x] Show scheduler status in admin UI
+- [x] Field Mapping Rules Engine
+  - [x] Create jobMappingRules database table
+  - [x] Build rule evaluation engine
+  - [x] Support regex and exact match patterns
+  - [x] Implement title, department, location, clearance transformations
+  - [x] Add rule priority system
+  - [x] Create admin UI for managing rules
+  - [x] Add test functionality for rules
+  - [x] Integrate into job import service
+- [x] Pre-configured Templates
+  - [x] Create jobImportTemplates database table
+  - [x] Seed templates for popular job boards
+  - [x] Indeed Healthcare Jobs template
+  - [x] LinkedIn Medical Professionals template
+  - [x] ASTRO Career Center template
+  - [x] Government Contractor Jobs template
+  - [x] Healthcare Leadership template
+  - [x] Add template selection in source creation
+  - [x] One-click template application

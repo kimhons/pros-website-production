@@ -3337,6 +3337,113 @@ export const appRouter = router({
       .query(async ({ input }) => {
         return await db.getJobImportStats(input.sourceId);
       }),
+
+    // Admin: Get scheduler status
+    getSchedulerStatus: adminProcedure.query(async () => {
+      const { jobImportScheduler } = await import("./services/jobImportScheduler");
+      return jobImportScheduler.getStatus();
+    }),
+
+    // Admin: Trigger scheduler check manually
+    triggerSchedulerCheck: adminProcedure.mutation(async () => {
+      const { jobImportScheduler } = await import("./services/jobImportScheduler");
+      await jobImportScheduler.triggerCheck();
+      return { success: true };
+    }),
+
+    // Admin: Get all mapping rules
+    getMappingRules: adminProcedure.query(async () => {
+      return await db.getJobMappingRules();
+    }),
+
+    // Admin: Create mapping rule
+    createMappingRule: adminProcedure
+      .input(z.object({
+        name: z.string(),
+        ruleType: z.enum(["title", "department", "location", "clearance"]),
+        pattern: z.string(),
+        replacement: z.string(),
+        priority: z.number().default(0),
+      }))
+      .mutation(async ({ input }) => {
+        return await db.createJobMappingRule(input);
+      }),
+
+    // Admin: Update mapping rule
+    updateMappingRule: adminProcedure
+      .input(z.object({
+        id: z.number(),
+        name: z.string().optional(),
+        pattern: z.string().optional(),
+        replacement: z.string().optional(),
+        priority: z.number().optional(),
+        isActive: z.number().optional(),
+      }))
+      .mutation(async ({ input }) => {
+        const { id, ...updates } = input;
+        await db.updateJobMappingRule(id, updates);
+        return { success: true };
+      }),
+
+    // Admin: Delete mapping rule
+    deleteMappingRule: adminProcedure
+      .input(z.object({ id: z.number() }))
+      .mutation(async ({ input }) => {
+        await db.deleteJobMappingRule(input.id);
+        return { success: true };
+      }),
+
+    // Admin: Test mapping rule
+    testMappingRule: adminProcedure
+      .input(z.object({
+        pattern: z.string(),
+        replacement: z.string(),
+        testInput: z.string(),
+      }))
+      .mutation(async ({ input }) => {
+        const { fieldMappingEngine } = await import("./services/fieldMappingEngine");
+        const result = await fieldMappingEngine.testRule(input.pattern, input.replacement, input.testInput);
+        return { result };
+      }),
+
+    // Admin: Get all import templates
+    getTemplates: adminProcedure.query(async () => {
+      return await db.getJobImportTemplates();
+    }),
+
+    // Admin: Get template by ID
+    getTemplateById: adminProcedure
+      .input(z.object({ id: z.number() }))
+      .query(async ({ input }) => {
+        return await db.getJobImportTemplateById(input.id);
+      }),
+
+    // Admin: Apply template to create new source
+    applyTemplate: adminProcedure
+      .input(z.object({
+        templateId: z.number(),
+        name: z.string(),
+        apiKey: z.string().optional(),
+        apiSecret: z.string().optional(),
+      }))
+      .mutation(async ({ input }) => {
+        const template = await db.getJobImportTemplateById(input.templateId);
+        if (!template) {
+          throw new Error("Template not found");
+        }
+
+        const newSource = {
+          name: input.name,
+          source: template.source,
+          apiKey: input.apiKey,
+          apiSecret: input.apiSecret,
+          config: template.config,
+          syncFrequency: template.syncFrequency,
+          isActive: 1,
+        };
+
+        return await db.createJobImportSource(newSource);
+      }),
   }),
 });
 

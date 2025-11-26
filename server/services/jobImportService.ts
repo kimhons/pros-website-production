@@ -1,6 +1,7 @@
 import { getDb } from "../db";
 import { jobImportSources, jobImportLogs, jobs } from "../../drizzle/schema";
 import { eq } from "drizzle-orm";
+import { fieldMappingEngine } from "./fieldMappingEngine";
 
 /**
  * Generic job data structure from external sources
@@ -308,16 +309,19 @@ export class JobImportService {
             .where(eq(jobs.externalJobId, externalJob.externalId))
             .limit(1);
 
+          // Apply field mapping rules
+          const mappedJob = await fieldMappingEngine.applyMappings(externalJob);
+
           if (existing.length > 0) {
             // Update existing job
             await db
               .update(jobs)
               .set({
-                title: externalJob.title,
-                description: externalJob.description,
-                requirements: externalJob.requirements,
-                benefits: externalJob.benefits,
-                salaryRange: externalJob.salaryRange,
+                title: mappedJob.title,
+                description: mappedJob.description,
+                requirements: mappedJob.requirements,
+                benefits: mappedJob.benefits,
+                salaryRange: mappedJob.salaryRange,
                 updatedAt: new Date(),
               })
               .where(eq(jobs.id, existing[0].id));
@@ -326,15 +330,15 @@ export class JobImportService {
             // Create new job
             await db.insert(jobs).values({
               employerId: null, // Imported jobs have no employer
-              title: externalJob.title,
-              department: externalJob.department,
-              location: externalJob.location,
-              employmentType: externalJob.employmentType,
-              clearanceRequired: externalJob.clearanceRequired || "none",
-              description: externalJob.description,
-              requirements: externalJob.requirements,
-              benefits: externalJob.benefits,
-              salaryRange: externalJob.salaryRange,
+              title: mappedJob.title,
+              department: mappedJob.department,
+              location: mappedJob.location,
+              employmentType: mappedJob.employmentType,
+              clearanceRequired: mappedJob.clearanceRequired || "none",
+              description: mappedJob.description,
+              requirements: mappedJob.requirements,
+              benefits: mappedJob.benefits,
+              salaryRange: mappedJob.salaryRange,
               externalJobId: externalJob.externalId,
               importSourceId: sourceId,
               postedDate: externalJob.postedDate || new Date(),

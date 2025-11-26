@@ -1256,3 +1256,67 @@ export async function getJobImportStats(sourceId?: number) {
     totalJobsUpdated: logs.reduce((sum, l) => sum + l.jobsUpdated, 0),
   };
 }
+
+
+// ==================== Job Mapping Rules ====================
+
+export async function getJobMappingRules() {
+  const db = await getDb();
+  if (!db) return [];
+  
+  const { jobMappingRules } = await import("../drizzle/schema");
+  return await db.select().from(jobMappingRules).orderBy(desc(jobMappingRules.priority));
+}
+
+export async function createJobMappingRule(rule: any) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  
+  const { jobMappingRules } = await import("../drizzle/schema");
+  const [created] = await db.insert(jobMappingRules).values(rule);
+  return created;
+}
+
+export async function updateJobMappingRule(id: number, updates: any) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  
+  const { jobMappingRules } = await import("../drizzle/schema");
+  await db.update(jobMappingRules).set(updates).where(eq(jobMappingRules.id, id));
+}
+
+export async function deleteJobMappingRule(id: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  
+  const { jobMappingRules } = await import("../drizzle/schema");
+  await db.delete(jobMappingRules).where(eq(jobMappingRules.id, id));
+}
+
+// ==================== Job Import Templates ====================
+
+export async function getJobImportTemplates() {
+  const db = await getDb();
+  if (!db) return [];
+  
+  const { jobImportTemplates } = await import("../drizzle/schema");
+  return await db.select().from(jobImportTemplates);
+}
+
+export async function getJobImportTemplateById(id: number) {
+  const db = await getDb();
+  if (!db) return undefined;
+  
+  const { jobImportTemplates } = await import("../drizzle/schema");
+  const [template] = await db.select().from(jobImportTemplates).where(eq(jobImportTemplates.id, id)).limit(1);
+  return template;
+}
+
+export async function createJobImportTemplate(template: any) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  
+  const { jobImportTemplates } = await import("../drizzle/schema");
+  const [created] = await db.insert(jobImportTemplates).values(template);
+  return created;
+}

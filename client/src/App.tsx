@@ -61,6 +61,7 @@ import AdminEmailMonitoring from "./pages/admin/EmailMonitoring";
 import AdminFeedbackAnalytics from "./pages/admin/FeedbackAnalytics";
 import AdminAIAnalytics from "./pages/admin/AIAnalytics";
 import JobImportManagement from "./pages/admin/JobImportManagement";
+import MappingRules from "./pages/admin/MappingRules";
 
 function Router() {
   // make sure to consider if you need authentication for certain routes
@@ -101,7 +102,7 @@ function Router() {
       <Route path={"/admin/feedback-analytics"} component={AdminFeedbackAnalytics} />
       <Route path={"/admin/ai-analytics"} component={AdminAIAnalytics} />
       <Route path={"/admin/job-imports"} component={JobImportManagement} />
-      <Route path={"/admin/applications"} component={AdminApplications} />
+      <Route path={"/admin/mapping-rules"} component={MappingRules} />      <Route path={"/admin/applications"} component={AdminApplications} />
       <Route path={"/admin/contacts"} component={AdminContacts} />
       <Route path={"/admin/subscribers"} component={AdminSubscribers} />
       <Route path={"/admin/blog"} component={AdminBlogManagement} />

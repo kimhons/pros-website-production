@@ -65,8 +65,13 @@ async function startServer() {
     console.log(`Port ${preferredPort} is busy, using port ${port} instead`);
   }
 
-  server.listen(port, () => {
+  server.listen(port, async () => {
     console.log(`Server running on http://localhost:${port}/`);
+    
+    // Start job import scheduler
+    const { jobImportScheduler } = await import('../services/jobImportScheduler');
+    jobImportScheduler.start();
+    console.log('[Server] Job import scheduler started');
   });
 }
 

@@ -756,3 +756,39 @@ export const jobImportLogs = mysqlTable("jobImportLogs", {
 
 export type JobImportLog = typeof jobImportLogs.$inferSelect;
 export type InsertJobImportLog = typeof jobImportLogs.$inferInsert;
+
+
+/**
+ * Job Mapping Rules - Transform imported job data to internal taxonomy
+ */
+export const jobMappingRules = mysqlTable("jobMappingRules", {
+  id: int("id").autoincrement().primaryKey(),
+  name: varchar("name", { length: 255 }).notNull(), // Rule name for identification
+  ruleType: varchar("ruleType", { length: 50 }).notNull(), // "title", "department", "location", "clearance"
+  pattern: text("pattern").notNull(), // Regex or exact match pattern
+  replacement: text("replacement").notNull(), // Replacement value
+  priority: int("priority").default(0).notNull(), // Higher priority rules run first
+  isActive: int("isActive").default(1).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type JobMappingRule = typeof jobMappingRules.$inferSelect;
+export type InsertJobMappingRule = typeof jobMappingRules.$inferInsert;
+
+/**
+ * Job Import Templates - Pre-configured settings for popular job boards
+ */
+export const jobImportTemplates = mysqlTable("jobImportTemplates", {
+  id: int("id").autoincrement().primaryKey(),
+  name: varchar("name", { length: 255 }).notNull(), // e.g., "Indeed Healthcare", "LinkedIn Medical"
+  description: text("description"),
+  source: varchar("source", { length: 100 }).notNull(), // "indeed", "linkedin", "custom"
+  config: text("config").notNull(), // JSON: pre-configured filters and settings
+  syncFrequency: int("syncFrequency").default(24).notNull(),
+  isPopular: int("isPopular").default(0).notNull(), // Featured templates
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type JobImportTemplate = typeof jobImportTemplates.$inferSelect;
+export type InsertJobImportTemplate = typeof jobImportTemplates.$inferInsert;
