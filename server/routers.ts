@@ -81,7 +81,19 @@ export const appRouter = router({
         closingDate: z.date().optional(),
       }))
       .mutation(async ({ input }) => {
-        await db.createJob(input);
+        const jobId = await db.createJob(input);
+        
+        // Trigger automatic match calculation in background (non-blocking)
+        // This runs asynchronously and won't delay the response
+        matchingService.calculateMatchesForJob(jobId)
+          .then((matchCount) => {
+            console.log(`[Auto-Match] Calculated ${matchCount} candidate matches for job ${jobId}`);
+          })
+          .catch((error) => {
+            console.error(`[Auto-Match] Failed to calculate matches for job ${jobId}:`, error);
+            // Don't throw - matching failure shouldn't block job creation
+          });
+        
         return { success: true };
       }),
 
@@ -103,7 +115,24 @@ export const appRouter = router({
       }))
       .mutation(async ({ input }) => {
         const { id, ...updates } = input;
+        
+        // Check if job is being activated
+        const wasActivated = updates.isActive === 1;
+        
         await db.updateJob(id, updates);
+        
+        // Trigger automatic match calculation if job was activated
+        if (wasActivated) {
+          matchingService.calculateMatchesForJob(id)
+            .then((matchCount) => {
+              console.log(`[Auto-Match] Calculated ${matchCount} candidate matches for activated job ${id}`);
+            })
+            .catch((error) => {
+              console.error(`[Auto-Match] Failed to calculate matches for job ${id}:`, error);
+              // Don't throw - matching failure shouldn't block job update
+            });
+        }
+        
         return { success: true };
       }),
 
@@ -1076,6 +1105,17 @@ export const appRouter = router({
               }
             }
           }
+
+          // Trigger automatic match calculation in background (non-blocking)
+          // This runs asynchronously and won't delay the response
+          matchingService.calculateMatchesForCandidate(ctx.user.id)
+            .then((matchCount) => {
+              console.log(`[Auto-Match] Calculated ${matchCount} job matches for user ${ctx.user.id}`);
+            })
+            .catch((error) => {
+              console.error(`[Auto-Match] Failed to calculate matches for user ${ctx.user.id}:`, error);
+              // Don't throw - matching failure shouldn't block resume parsing
+            });
 
           return {
             success: true,

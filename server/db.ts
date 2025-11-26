@@ -127,12 +127,12 @@ export async function getJobById(id: number) {
   return result.length > 0 ? result[0] : undefined;
 }
 
-export async function createJob(job: InsertJob) {
+export async function createJob(job: InsertJob): Promise<number> {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
   
   const result = await db.insert(jobs).values(job);
-  return result;
+  return Number(result[0].insertId);
 }
 
 export async function updateJob(id: number, updates: Partial<InsertJob>) {

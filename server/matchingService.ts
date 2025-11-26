@@ -162,6 +162,9 @@ Also provide 3-5 specific reasons why this candidate is a good (or poor) match.`
  * Calculate and store matches for a specific job against all candidates
  */
 export async function calculateMatchesForJob(jobId: number): Promise<number> {
+  const startTime = Date.now();
+  console.log(`[Matching] Starting match calculation for job ${jobId}`);
+  
   const db = await getDb();
   if (!db) throw new Error('Database not available');
 
@@ -171,11 +174,16 @@ export async function calculateMatchesForJob(jobId: number): Promise<number> {
     .from(users)
     .where(eq(users.role, 'user'));
 
+  console.log(`[Matching] Found ${candidates.length} total candidates for job ${jobId}`);
   let matchCount = 0;
+  let skippedCount = 0;
 
   for (const candidate of candidates) {
     // Skip if no resume uploaded
-    if (!candidate.resumeUrl) continue;
+    if (!candidate.resumeUrl) {
+      skippedCount++;
+      continue;
+    }
 
     const matchResult = await calculateJobMatch(candidate.id, jobId);
     
@@ -203,6 +211,8 @@ export async function calculateMatchesForJob(jobId: number): Promise<number> {
     }
   }
 
+  const duration = ((Date.now() - startTime) / 1000).toFixed(2);
+  console.log(`[Matching] Completed job ${jobId}: ${matchCount} matches calculated, ${skippedCount} candidates skipped (no resume), took ${duration}s`);
   return matchCount;
 }
 
@@ -210,6 +220,9 @@ export async function calculateMatchesForJob(jobId: number): Promise<number> {
  * Calculate and store matches for a specific candidate against all active jobs
  */
 export async function calculateMatchesForCandidate(userId: number): Promise<number> {
+  const startTime = Date.now();
+  console.log(`[Matching] Starting match calculation for candidate ${userId}`);
+  
   const db = await getDb();
   if (!db) throw new Error('Database not available');
 
@@ -219,6 +232,7 @@ export async function calculateMatchesForCandidate(userId: number): Promise<numb
     .from(jobs)
     .where(eq(jobs.isActive, 1));
 
+  console.log(`[Matching] Found ${activeJobs.length} active jobs for candidate ${userId}`);
   let matchCount = 0;
 
   for (const job of activeJobs) {
@@ -248,11 +262,13 @@ export async function calculateMatchesForCandidate(userId: number): Promise<numb
     }
   }
 
+  const duration = ((Date.now() - startTime) / 1000).toFixed(2);
+  console.log(`[Matching] Completed candidate ${userId}: ${matchCount} matches calculated, took ${duration}s`);
   return matchCount;
 }
 
 /**
- * Get top matched candidates for a job
+ * Get matched candidates for a specific job
  */
 export async function getMatchedCandidatesForJob(jobId: number, limit: number = 10) {
   const db = await getDb();

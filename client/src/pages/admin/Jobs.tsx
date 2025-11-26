@@ -46,6 +46,7 @@ export default function AdminJobs() {
   const createJob = trpc.jobs.create.useMutation({
     onSuccess: () => {
       toast.success("Job created successfully");
+      toast.info("Calculating candidate matches in background...", { duration: 5000 });
       setIsCreateDialogOpen(false);
       utils.admin.getAllJobs.invalidate();
       resetForm();
@@ -56,8 +57,12 @@ export default function AdminJobs() {
   });
 
   const updateJob = trpc.jobs.update.useMutation({
-    onSuccess: () => {
+    onSuccess: (_, variables) => {
       toast.success("Job updated successfully");
+      // Show match calculation message if job was activated
+      if (variables.isActive === 1) {
+        toast.info("Calculating candidate matches in background...", { duration: 5000 });
+      }
       setIsEditDialogOpen(false);
       setEditingJob(null);
       utils.admin.getAllJobs.invalidate();

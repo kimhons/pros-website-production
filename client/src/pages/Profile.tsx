@@ -58,6 +58,7 @@ export default function Profile() {
   const uploadResumeMutation = trpc.profile.uploadResume.useMutation({
     onSuccess: () => {
       toast.success("Resume uploaded successfully");
+      toast.info("Calculating job matches in background...", { duration: 5000 });
       setResumeFile(null);
       window.location.reload();
     },

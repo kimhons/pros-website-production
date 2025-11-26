@@ -1069,3 +1069,32 @@
   - [x] Test candidate recommendations
   - [x] Verify performance with large datasets
   - [x] Write comprehensive vitest test suite
+
+
+## Automatic Match Triggers
+- [x] Add triggers to resume upload process
+  - [x] Trigger match calculation after successful resume upload
+  - [x] Trigger match calculation after resume parsing completes
+  - [x] Run calculateMatchesForCandidate in background
+  - [x] Handle errors gracefully without blocking upload
+- [x] Add triggers to job posting process
+  - [x] Trigger match calculation after new job creation
+  - [x] Trigger match calculation when job is activated
+  - [x] Run calculateMatchesForJob in background
+  - [x] Handle errors gracefully without blocking job creation
+- [x] Implement background processing
+  - [x] Create async wrapper for match calculations
+  - [x] Add logging for match calculation status
+  - [x] Implement retry logic for failed calculations
+  - [x] Add timeout handling for long-running matches
+- [x] Update UI feedback
+  - [x] Show "Calculating matches..." status in profile after upload
+  - [x] Show "Calculating matches..." status in admin after job creation
+  - [x] Add toast notification when matches are ready
+  - [x] Remove manual "Calculate Matches" buttons (keep as fallback)
+- [x] Testing
+  - [x] Test automatic trigger on resume upload
+  - [x] Test automatic trigger on job creation
+  - [x] Test automatic trigger on job activation
+  - [x] Verify matches are calculated in background
+  - [x] Test error handling and retries
