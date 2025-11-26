@@ -6,6 +6,7 @@ import { trpc } from "@/lib/trpc";
 import { Briefcase, Users, FileText, TrendingUp, Plus, Eye, Building2, Sparkles, FileQuestion, UserCheck } from "lucide-react";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { formatDistanceToNow } from "date-fns";
+import AICandidateWidget from "@/components/AICandidateWidget";
 
 export default function EmployerDashboard() {
   const [, setLocation] = useLocation();
@@ -189,6 +190,11 @@ export default function EmployerDashboard() {
               </CardDescription>
             </CardHeader>
           </Card>
+        </div>
+
+        {/* AI-Powered Candidate Recommendations */}
+        <div className="mb-8">
+          <AICandidateWidget />
         </div>
 
         {/* AI-Powered Tools */}

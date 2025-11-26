@@ -2100,6 +2100,45 @@ export const appRouter = router({
         }
         return await db.getApplicationsByEmployerId(company.id);
       }),
+
+    // Protected: Get AI-powered candidate recommendations
+    getAIRecommendations: protectedProcedure
+      .input(z.object({
+        limit: z.number().optional().default(3),
+      }))
+      .query(async ({ ctx, input }) => {
+        const { generateCandidateRecommendations } = await import('./services/aiCandidateRecommendation');
+        const company = await db.getCompanyByUserId(ctx.user.id);
+        if (!company) {
+          return [];
+        }
+        
+        const applications = await db.getApplicationsByEmployerId(company.id);
+        
+        // Transform to expected format, filter out applications without jobs
+        const formattedApplications = applications
+          .filter(app => app.job !== null)
+          .map(app => ({
+            id: app.application.id,
+            firstName: app.application.firstName,
+            lastName: app.application.lastName,
+            email: app.application.email,
+            phone: app.application.phone,
+            coverLetter: app.application.coverLetter,
+            yearsExperience: app.application.yearsExperience || 0,
+            status: app.application.status,
+            submittedAt: app.application.submittedAt,
+            job: {
+              id: app.job!.id,
+              title: app.job!.title,
+              description: app.job!.description,
+              requirements: app.job!.requirements,
+              department: app.job!.department,
+            },
+          }));
+        
+        return await generateCandidateRecommendations(formattedApplications, input.limit);
+      }),
   }),
 
   // Assessment system
