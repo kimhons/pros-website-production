@@ -25,6 +25,8 @@ export const users = mysqlTable("users", {
   yearsExperience: int("yearsExperience"),
   // Profile assets
   resumeUrl: varchar("resumeUrl", { length: 500 }), // S3 URL to uploaded resume
+  resumeFileName: varchar("resumeFileName", { length: 255 }), // Original filename
+  resumeUploadedAt: timestamp("resumeUploadedAt"), // When resume was last uploaded
   profilePhotoUrl: varchar("profilePhotoUrl", { length: 500 }), // S3 URL to profile photo
   bio: text("bio"), // Professional bio/summary
   createdAt: timestamp("createdAt").defaultNow().notNull(),

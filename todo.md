@@ -770,3 +770,38 @@
 - [x] Restart server successfully
 - [x] Test deployment compatibility (server running without errors)
 - [x] Ready for Vercel deployment via Manus Publish
+
+## Phase 22: Resume Upload Feature
+- [x] Update database schema for resume storage
+  - [x] resumeUrl field already exists in users table
+  - [x] Add resumeFileName field to users table
+  - [x] Add resumeUploadedAt timestamp field
+  - [x] Push database schema changes (migration 0019)
+- [x] Build backend API for resume upload and management
+  - [x] Enhanced existing uploadResume procedure in profile router
+  - [x] Added file type validation (PDF, DOC, DOCX only)
+  - [x] Added file size validation (max 10MB)
+  - [x] Create getMyResume procedure (returns resume URL, filename, upload date)
+  - [x] Create deleteResume procedure (removes references from DB)
+  - [x] Store resume metadata in database (URL, filename, upload timestamp)
+  - [x] Upload files to S3 with unique keys (resumes/{userId}-{timestamp}-{random}.{ext})
+- [x] Create resume upload UI components
+  - [x] Create ResumeUpload component with file input
+  - [x] Add resume upload section to MyAssessment page
+  - [x] Show upload progress indicator with loading spinner
+  - [x] Display current resume with filename and upload date
+  - [x] Add download button with link to S3 URL
+  - [x] Add delete button with confirmation
+  - [x] Add file type validation on frontend (accept attribute)
+  - [x] Add file size validation on frontend (10MB check)
+  - [x] Show upload success/error messages with toast notifications
+  - [x] Support replace resume functionality
+- [x] Testing and validation
+  - [x] Write comprehensive vitest tests (6 tests, all passing)
+  - [x] Test file upload to S3 with valid PDF
+  - [x] Test file validation (reject invalid types like JPG)
+  - [x] Test file size validation (reject files > 10MB)
+  - [x] Test resume deletion (clears DB references)
+  - [x] Test getMyResume procedure
+  - [x] Test DOC and DOCX file type support
+  - [x] Verify access controls (protected procedures)

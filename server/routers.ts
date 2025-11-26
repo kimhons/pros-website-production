@@ -689,8 +689,31 @@ export const appRouter = router({
         fileType: z.string(),
       }))
       .mutation(async ({ ctx, input }) => {
+        // Validate file type
+        const allowedTypes = [
+          'application/pdf',
+          'application/msword',
+          'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+        ];
+        
+        if (!allowedTypes.includes(input.fileType)) {
+          throw new TRPCError({
+            code: 'BAD_REQUEST',
+            message: 'Invalid file type. Only PDF, DOC, and DOCX files are allowed.'
+          });
+        }
+
         // Convert base64 to buffer
         const buffer = Buffer.from(input.fileData, 'base64');
+        
+        // Validate file size (max 10MB)
+        const fileSizeInMB = buffer.length / (1024 * 1024);
+        if (fileSizeInMB > 10) {
+          throw new TRPCError({
+            code: 'BAD_REQUEST',
+            message: 'File size exceeds 10MB limit.'
+          });
+        }
         
         // Generate unique filename
         const timestamp = Date.now();
@@ -701,10 +724,45 @@ export const appRouter = router({
         // Upload to S3
         const { url } = await storagePut(fileKey, buffer, input.fileType);
         
-        // Update user record
-        await db.updateUser(ctx.user.id, { resumeUrl: url });
+        // Update user record with metadata
+        await db.updateUser(ctx.user.id, { 
+          resumeUrl: url,
+          resumeFileName: input.fileName,
+          resumeUploadedAt: new Date()
+        });
         
-        return { url };
+        return { 
+          success: true,
+          resumeUrl: url,
+          fileName: input.fileName 
+        };
+      }),
+
+    // Protected: Get current user's resume info
+    getMyResume: protectedProcedure
+      .query(async ({ ctx }) => {
+        const user = await db.getUserByOpenId(ctx.user.openId);
+        if (!user) {
+          throw new TRPCError({ code: 'NOT_FOUND', message: 'User not found' });
+        }
+        return {
+          resumeUrl: user.resumeUrl,
+          resumeFileName: user.resumeFileName,
+          resumeUploadedAt: user.resumeUploadedAt
+        };
+      }),
+
+    // Protected: Delete user's resume
+    deleteResume: protectedProcedure
+      .mutation(async ({ ctx }) => {
+        // Note: We're not deleting from S3 to preserve historical data
+        // Just removing the reference from the database
+        await db.updateUser(ctx.user.id, {
+          resumeUrl: null,
+          resumeFileName: null,
+          resumeUploadedAt: null
+        });
+        return { success: true };
       }),
 
     // Protected: Upload profile photo

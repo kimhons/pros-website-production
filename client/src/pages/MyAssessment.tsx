@@ -9,6 +9,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { useParams, useLocation, Link } from "wouter";
 import AssessmentRadarChart from "@/components/AssessmentRadarChart";
+import { ResumeUpload } from "@/components/ResumeUpload";
 
 /**
  * Candidate self-assessment results portal
@@ -231,6 +232,9 @@ export default function MyAssessment() {
 
         {/* Leaderboard Section */}
         <LeaderboardSection assessmentId={assessmentId} assessment={assessment} />
+
+        {/* Resume Upload Section */}
+        <ResumeUpload />
 
         {/* Actions */}
         <div className="flex gap-4 print:hidden">
