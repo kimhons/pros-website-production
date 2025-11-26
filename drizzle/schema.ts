@@ -572,3 +572,21 @@ export const matchingWeights = mysqlTable("matchingWeights", {
 
 export type MatchingWeights = typeof matchingWeights.$inferSelect;
 export type InsertMatchingWeights = typeof matchingWeights.$inferInsert;
+
+
+/**
+ * Match Feedback - User ratings and feedback on job match relevance
+ */
+export const matchFeedback = mysqlTable("matchFeedback", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(), // Foreign key to users table
+  jobId: int("jobId").notNull(), // Foreign key to jobs table
+  matchId: int("matchId").notNull(), // Foreign key to jobMatches table
+  rating: mysqlEnum("rating", ["thumbs_up", "thumbs_down"]).notNull(), // Quick feedback
+  feedbackReasons: text("feedbackReasons"), // JSON array of reason strings
+  feedbackText: text("feedbackText"), // Optional detailed comment
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type MatchFeedback = typeof matchFeedback.$inferSelect;
+export type InsertMatchFeedback = typeof matchFeedback.$inferInsert;

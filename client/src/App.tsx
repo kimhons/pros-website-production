@@ -50,6 +50,7 @@ import MyApplications from "./pages/MyApplications";
 import RecommendedJobs from "./pages/RecommendedJobs";
 import AdminMatchedCandidates from "./pages/admin/MatchedCandidates";
 import AdminEmailMonitoring from "./pages/admin/EmailMonitoring";
+import AdminFeedbackAnalytics from "./pages/admin/FeedbackAnalytics";
 
 function Router() {
   // make sure to consider if you need authentication for certain routes
@@ -80,6 +81,7 @@ function Router() {
       <Route path={"/admin/jobs"} component={AdminJobs} />
       <Route path={"/admin/jobs/:jobId/matches"} component={AdminMatchedCandidates} />
       <Route path={"/admin/email-monitoring"} component={AdminEmailMonitoring} />
+      <Route path={"/admin/feedback-analytics"} component={AdminFeedbackAnalytics} />
       <Route path={"/admin/applications"} component={AdminApplications} />
       <Route path={"/admin/contacts"} component={AdminContacts} />
       <Route path={"/admin/subscribers"} component={AdminSubscribers} />

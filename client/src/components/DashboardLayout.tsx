@@ -21,7 +21,7 @@ import {
 } from "@/components/ui/sidebar";
 import { APP_LOGO, APP_TITLE, getLoginUrl } from "@/const";
 import { useIsMobile } from "@/hooks/useMobile";
-import { LayoutDashboard, LogOut, PanelLeft, Users, Briefcase, FileText, Mail, BookOpen, BarChart3 } from "lucide-react";
+import { LayoutDashboard, LogOut, PanelLeft, Users, Briefcase, FileText, Mail, BookOpen, BarChart3, MessageSquare } from "lucide-react";
 import { CSSProperties, useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { DashboardLayoutSkeleton } from './DashboardLayoutSkeleton';
@@ -36,6 +36,7 @@ const menuItems = [
   { icon: Users, label: "Subscribers", path: "/admin/subscribers" },
   { icon: BookOpen, label: "Blog", path: "/admin/blog" },
   { icon: BarChart3, label: "Email Monitoring", path: "/admin/email-monitoring" },
+  { icon: MessageSquare, label: "Feedback Analytics", path: "/admin/feedback-analytics" },
 ];
 
 const SIDEBAR_WIDTH_KEY = "sidebar-width";

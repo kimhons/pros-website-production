@@ -3,12 +3,161 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { APP_TITLE, getLoginUrl } from "@/const";
 import { trpc } from "@/lib/trpc";
-import { Loader2, Briefcase, MapPin, Clock, Shield, DollarSign, TrendingUp, Sparkles, CheckCircle2, ArrowRight, Building2, Navigation } from "lucide-react";
+import { Loader2, Briefcase, MapPin, Clock, Shield, DollarSign, TrendingUp, Sparkles, CheckCircle2, ArrowRight, Building2, Navigation, ThumbsUp, ThumbsDown } from "lucide-react";
 import { useLocation } from "wouter";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import { useState } from "react";
+
+// Feedback reasons options
+const FEEDBACK_REASONS = [
+  "Salary too low",
+  "Wrong location",
+  "Not interested in role",
+  "Overqualified",
+  "Underqualified",
+  "Prefer different employment type",
+  "Other",
+];
+
+function FeedbackButtons({ jobId, matchId, jobTitle }: { jobId: number; matchId: number; jobTitle: string }) {
+  const [showDialog, setShowDialog] = useState(false);
+  const [selectedReasons, setSelectedReasons] = useState<string[]>([]);
+  const [feedbackText, setFeedbackText] = useState("");
+  const [currentRating, setCurrentRating] = useState<"thumbs_up" | "thumbs_down" | null>(null);
+
+  const submitFeedback = trpc.matching.submitMatchFeedback.useMutation({
+    onSuccess: () => {
+      toast.success("Thank you for your feedback!");
+      setShowDialog(false);
+      setSelectedReasons([]);
+      setFeedbackText("");
+    },
+    onError: () => {
+      toast.error("Failed to submit feedback. Please try again.");
+    },
+  });
+
+  const handleQuickFeedback = (rating: "thumbs_up" | "thumbs_down") => {
+    setCurrentRating(rating);
+    if (rating === "thumbs_up") {
+      // Quick thumbs up - submit immediately
+      submitFeedback.mutate({
+        jobId,
+        matchId,
+        rating,
+      });
+    } else {
+      // Thumbs down - show dialog for detailed feedback
+      setShowDialog(true);
+    }
+  };
+
+  const handleDetailedFeedback = () => {
+    submitFeedback.mutate({
+      jobId,
+      matchId,
+      rating: "thumbs_down",
+      feedbackReasons: selectedReasons.length > 0 ? selectedReasons : undefined,
+      feedbackText: feedbackText.trim() || undefined,
+    });
+  };
+
+  const toggleReason = (reason: string) => {
+    setSelectedReasons(prev =>
+      prev.includes(reason)
+        ? prev.filter(r => r !== reason)
+        : [...prev, reason]
+    );
+  };
+
+  return (
+    <>
+      <div className="flex items-center justify-between pt-4 border-t">
+        <span className="text-sm text-gray-600">Was this recommendation helpful?</span>
+        <div className="flex gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => handleQuickFeedback("thumbs_up")}
+            disabled={submitFeedback.isPending}
+            className={currentRating === "thumbs_up" ? "bg-green-50 border-green-500" : ""}
+          >
+            <ThumbsUp className={`h-4 w-4 ${currentRating === "thumbs_up" ? "fill-green-500 text-green-500" : ""}`} />
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => handleQuickFeedback("thumbs_down")}
+            disabled={submitFeedback.isPending}
+            className={currentRating === "thumbs_down" ? "bg-red-50 border-red-500" : ""}
+          >
+            <ThumbsDown className={`h-4 w-4 ${currentRating === "thumbs_down" ? "fill-red-500 text-red-500" : ""}`} />
+          </Button>
+        </div>
+      </div>
+
+      <Dialog open={showDialog} onOpenChange={setShowDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Help Us Improve Your Recommendations</DialogTitle>
+            <DialogDescription>
+              Why wasn't "{jobTitle}" a good match for you?
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label>Reasons (select all that apply)</Label>
+              {FEEDBACK_REASONS.map(reason => (
+                <div key={reason} className="flex items-center space-x-2">
+                  <Checkbox
+                    id={`reason-${reason}`}
+                    checked={selectedReasons.includes(reason)}
+                    onCheckedChange={() => toggleReason(reason)}
+                  />
+                  <label
+                    htmlFor={`reason-${reason}`}
+                    className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 cursor-pointer"
+                  >
+                    {reason}
+                  </label>
+                </div>
+              ))}
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="feedback-text">Additional Comments (Optional)</Label>
+              <Textarea
+                id="feedback-text"
+                placeholder="Tell us more about why this job wasn't a good fit..."
+                value={feedbackText}
+                onChange={(e) => setFeedbackText(e.target.value)}
+                rows={4}
+              />
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowDialog(false)}>
+              Cancel
+            </Button>
+            <Button onClick={handleDetailedFeedback} disabled={submitFeedback.isPending}>
+              {submitFeedback.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Submit Feedback
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
 
 export default function RecommendedJobs() {
   const { user, loading: authLoading, isAuthenticated } = useAuth();
@@ -322,7 +471,7 @@ export default function RecommendedJobs() {
 
                         {/* Match Reasons */}
                         {rec.matchReasons && rec.matchReasons.length > 0 && (
-                          <div className="bg-green-50 rounded-lg p-4 border border-green-100">
+                          <div className="bg-green-50 rounded-lg p-4 border border-green-100 mb-4">
                             <h4 className="text-sm font-semibold text-green-900 mb-2 flex items-center gap-2">
                               <CheckCircle2 className="h-4 w-4" />
                               Why This Job is Perfect for You
@@ -337,6 +486,13 @@ export default function RecommendedJobs() {
                             </ul>
                           </div>
                         )}
+
+                        {/* Feedback Section */}
+                        <FeedbackButtons 
+                          jobId={rec.job.id} 
+                          matchId={rec.id}
+                          jobTitle={rec.job.title}
+                        />
                       </CardContent>
                     </Card>
                   );

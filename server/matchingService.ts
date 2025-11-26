@@ -189,6 +189,23 @@ Also provide 3-5 specific reasons why this candidate is a good (or poor) match.`
       }
     }
 
+    // Apply feedback penalty if user has given negative feedback on this job
+    const { matchFeedback } = await import('../drizzle/schema');
+    const userFeedback = await db.select().from(matchFeedback)
+      .where(and(
+        eq(matchFeedback.userId, userId),
+        eq(matchFeedback.jobId, jobId)
+      ))
+      .limit(1);
+
+    if (userFeedback.length > 0 && userFeedback[0].rating === 'thumbs_down') {
+      // Reduce score by 20 points for negative feedback
+      const feedbackPenalty = 20;
+      overallScore = Math.max(0, overallScore - feedbackPenalty);
+      enhancedReasons.push(`Note: You previously rated this job as not relevant`);
+      console.log(`[Matching] Applied -${feedbackPenalty} feedback penalty for user ${userId} on job ${jobId}`);
+    }
+
     return {
       userId,
       jobId,

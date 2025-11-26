@@ -4,8 +4,9 @@ import { systemRouter } from "./_core/systemRouter";
 import { publicProcedure, protectedProcedure, router } from "./_core/trpc";
 import { z } from "zod";
 import * as db from "./db";
+import { getDb } from "./db";
 import { storagePut } from "./storage";
-import { applications, jobs, users, workHistory, skills, education, emailPreferences, jobMatches } from "../drizzle/schema";
+import { applications, jobs, users, workHistory, skills, education, emailPreferences, jobMatches, matchFeedback } from "../drizzle/schema";
 import { eq, and } from "drizzle-orm";
 import { invokeLLM } from "./_core/llm";
 import * as ai from "./_core/ai";
@@ -1015,6 +1016,84 @@ export const appRouter = router({
 
         return topJobs;
       }),
+
+    // Feedback Analytics: Get overall satisfaction rate
+    getFeedbackStats: adminProcedure
+      .query(async () => {
+        const database = await getDb();
+        if (!database) return { totalFeedback: 0, thumbsUp: 0, thumbsDown: 0, satisfactionRate: 0 };
+
+        const allFeedback = await database.select().from(matchFeedback);
+        const thumbsUp = allFeedback.filter(f => f.rating === 'thumbs_up').length;
+        const thumbsDown = allFeedback.filter(f => f.rating === 'thumbs_down').length;
+        const total = allFeedback.length;
+
+        return {
+          totalFeedback: total,
+          thumbsUp,
+          thumbsDown,
+          satisfactionRate: total > 0 ? Math.round((thumbsUp / total) * 100) : 0,
+        };
+      }),
+
+    // Feedback Analytics: Get feedback reason breakdown
+    getFeedbackReasons: adminProcedure
+      .query(async () => {
+        const database = await getDb();
+        if (!database) return [];
+
+        const negativeFeedback = await database.select()
+          .from(matchFeedback)
+          .where(eq(matchFeedback.rating, 'thumbs_down'));
+
+        const reasonCounts: Record<string, number> = {};
+        
+        negativeFeedback.forEach(feedback => {
+          if (feedback.feedbackReasons) {
+            const reasons = JSON.parse(feedback.feedbackReasons);
+            reasons.forEach((reason: string) => {
+              reasonCounts[reason] = (reasonCounts[reason] || 0) + 1;
+            });
+          }
+        });
+
+        return Object.entries(reasonCounts)
+          .map(([reason, count]) => ({ reason, count }))
+          .sort((a, b) => b.count - a.count);
+      }),
+
+    // Feedback Analytics: Get jobs with most negative feedback
+    getJobsWithNegativeFeedback: adminProcedure
+      .query(async () => {
+        const database = await getDb();
+        if (!database) return [];
+
+        const negativeFeedback = await database.select()
+          .from(matchFeedback)
+          .where(eq(matchFeedback.rating, 'thumbs_down'));
+
+        const jobCounts: Record<number, number> = {};
+        negativeFeedback.forEach(feedback => {
+          jobCounts[feedback.jobId] = (jobCounts[feedback.jobId] || 0) + 1;
+        });
+
+        const topJobs = [];
+        for (const [jobIdStr, count] of Object.entries(jobCounts).sort((a, b) => b[1] - a[1]).slice(0, 10)) {
+          const jobId = parseInt(jobIdStr);
+          const jobResult = await database.select().from(jobs).where(eq(jobs.id, jobId)).limit(1);
+          if (jobResult.length > 0) {
+            topJobs.push({
+              jobId,
+              jobTitle: jobResult[0].title,
+              department: jobResult[0].department,
+              location: jobResult[0].location,
+              negativeFeedbackCount: count,
+            });
+          }
+        }
+
+        return topJobs;
+      }),
   }),
 
   // AI Chat Assistant (public)
@@ -1945,6 +2024,73 @@ export const appRouter = router({
         const preferences = await getUserPreferences(ctx.user.id);
         const weights = await getMatchingWeights(ctx.user.id);
         return { preferences, weights };
+      }),
+
+    // Protected: Submit feedback on job match
+    submitMatchFeedback: protectedProcedure
+      .input(z.object({
+        jobId: z.number(),
+        matchId: z.number(),
+        rating: z.enum(["thumbs_up", "thumbs_down"]),
+        feedbackReasons: z.array(z.string()).optional(),
+        feedbackText: z.string().optional(),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        const db = await getDb();
+        if (!db) throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message: 'Database not available' });
+
+        // Check if feedback already exists
+        const existing = await db.select().from(matchFeedback)
+          .where(and(
+            eq(matchFeedback.userId, ctx.user.id),
+            eq(matchFeedback.jobId, input.jobId)
+          ))
+          .limit(1);
+
+        if (existing.length > 0) {
+          // Update existing feedback
+          await db.update(matchFeedback)
+            .set({
+              rating: input.rating,
+              feedbackReasons: input.feedbackReasons ? JSON.stringify(input.feedbackReasons) : null,
+              feedbackText: input.feedbackText || null,
+            })
+            .where(eq(matchFeedback.id, existing[0].id));
+        } else {
+          // Insert new feedback
+          await db.insert(matchFeedback).values({
+            userId: ctx.user.id,
+            jobId: input.jobId,
+            matchId: input.matchId,
+            rating: input.rating,
+            feedbackReasons: input.feedbackReasons ? JSON.stringify(input.feedbackReasons) : null,
+            feedbackText: input.feedbackText || null,
+          });
+        }
+
+        return { success: true };
+      }),
+
+    // Protected: Get user's feedback for a job
+    getMyFeedback: protectedProcedure
+      .input(z.object({ jobId: z.number() }))
+      .query(async ({ ctx, input }) => {
+        const db = await getDb();
+        if (!db) return null;
+
+        const feedback = await db.select().from(matchFeedback)
+          .where(and(
+            eq(matchFeedback.userId, ctx.user.id),
+            eq(matchFeedback.jobId, input.jobId)
+          ))
+          .limit(1);
+
+        if (feedback.length === 0) return null;
+
+        return {
+          ...feedback[0],
+          feedbackReasons: feedback[0].feedbackReasons ? JSON.parse(feedback[0].feedbackReasons) : [],
+        };
       }),
   }),
 });

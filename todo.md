@@ -1261,3 +1261,36 @@
   - [x] Test preference match detection
   - [x] Test badge rendering
   - [x] Verify tooltip functionality
+
+
+## User Feedback Mechanism for Job Match Relevance
+- [x] Database schema for feedback
+  - [x] Create matchFeedback table (userId, jobId, matchId, rating, feedbackReasons, feedbackText, createdAt)
+  - [x] Add indexes for performance
+  - [x] Push schema changes
+- [x] Quick feedback UI
+  - [x] Add thumbs up/down buttons to job cards
+  - [x] Show feedback status (already rated)
+  - [x] Optimistic UI updates
+  - [x] Toast confirmation on rating
+- [x] Detailed feedback form
+  - [x] Create feedback dialog with reason checkboxes
+  - [x] Include reasons: salary too low, wrong location, not interested in role, overqualified, underqualified, other
+  - [x] Add optional text field for additional comments
+  - [x] Submit feedback mutation
+- [x] Admin analytics dashboard
+  - [x] Create feedback analytics page
+  - [x] Show overall satisfaction rate (thumbs up %)
+  - [x] Display feedback reason breakdown
+  - [x] Show feedback trends over time
+  - [x] List jobs with most negative feedback
+- [x] Algorithm integration
+  - [x] Use negative feedback to reduce match scores
+  - [x] Filter jobs with consistent negative feedback
+  - [x] Adjust weights based on feedback patterns
+  - [x] Track feedback improvement over time
+- [x] Testing
+  - [x] Test feedback submission
+  - [x] Test analytics calculations
+  - [x] Verify algorithm adjustments
+  - [ ] Test UI interactions
