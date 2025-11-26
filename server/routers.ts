@@ -5,7 +5,7 @@ import { publicProcedure, protectedProcedure, router } from "./_core/trpc";
 import { z } from "zod";
 import * as db from "./db";
 import { storagePut } from "./storage";
-import { applications, jobs, users, workHistory, skills, education, emailPreferences } from "../drizzle/schema";
+import { applications, jobs, users, workHistory, skills, education, emailPreferences, jobMatches } from "../drizzle/schema";
 import { eq, and } from "drizzle-orm";
 import { invokeLLM } from "./_core/llm";
 import * as ai from "./_core/ai";
@@ -237,6 +237,73 @@ export const appRouter = router({
           resumeFileName: input.resumeFileName || input.resumeFile?.name,
           submittedAt: new Date(),
         });
+
+        // Check for high-match candidate and send admin alert
+        // Try to find match score for this candidate-job pair
+        try {
+          const database = await db.getDb();
+          if (database) {
+            // Try to find user by email to get match score
+            const candidateUsers = await database
+              .select()
+              .from(users)
+              .where(eq(users.email, input.email))
+              .limit(1);
+
+            if (candidateUsers.length > 0) {
+              const candidateUser = candidateUsers[0];
+              
+              // Get match score for this job-candidate pair
+              const matches = await database
+                .select()
+                .from(jobMatches)
+                .where(
+                  and(
+                    eq(jobMatches.userId, candidateUser.id),
+                    eq(jobMatches.jobId, input.jobId)
+                  )
+                )
+                .limit(1);
+
+              if (matches.length > 0) {
+                const match = matches[0];
+                const matchScore = typeof match.matchScore === 'string' 
+                  ? parseFloat(match.matchScore) 
+                  : match.matchScore;
+
+                // Send admin alert if match score is ≥85%
+                if (matchScore >= 85) {
+                  const matchReasons = match.matchReasons 
+                    ? JSON.parse(match.matchReasons) 
+                    : [];
+
+                  // Send alert to all admin users
+                  const { sendAdminCandidateAlert } = await import('./emailService');
+                  for (const admin of adminUsers) {
+                    if (admin.email) {
+                      await sendAdminCandidateAlert(
+                        admin.email,
+                        `${input.firstName} ${input.lastName}`,
+                        input.email,
+                        job?.title || 'Unknown Position',
+                        matchScore,
+                        matchReasons
+                      ).catch(error => {
+                        console.error(`[Admin Alert] Failed to send to ${admin.email}:`, error);
+                        // Don't throw - alert failure shouldn't block application
+                      });
+                    }
+                  }
+
+                  console.log(`[Admin Alert] High-match candidate (${matchScore}%) applied for ${job?.title}`);
+                }
+              }
+            }
+          }
+        } catch (error) {
+          console.error('[Admin Alert] Error checking match score:', error);
+          // Don't throw - match check failure shouldn't block application
+        }
 
         return { success: true, applicationId };
       }),
@@ -655,6 +722,127 @@ export const appRouter = router({
       }))
       .mutation(async ({ input }) => {
         return await ai.generateContactResponse(input);
+      }),
+
+    // Email Monitoring: Get notification logs
+    getNotificationLogs: adminProcedure
+      .input(z.object({
+        dateFilter: z.enum(['all', 'today', 'week', 'month']),
+        typeFilter: z.enum(['weekly_digest', 'admin_alert', 'instant_match']).optional(),
+      }))
+      .query(async ({ input }) => {
+        const database = await db.getDb();
+        if (!database) return [];
+
+        const { notificationLog } = await import('../drizzle/schema');
+        const { gte, eq, and } = await import('drizzle-orm');
+
+        // Calculate date threshold
+        let dateThreshold: Date | undefined;
+        if (input.dateFilter !== 'all') {
+          const now = new Date();
+          if (input.dateFilter === 'today') {
+            dateThreshold = new Date(now.setHours(0, 0, 0, 0));
+          } else if (input.dateFilter === 'week') {
+            dateThreshold = new Date(now.setDate(now.getDate() - 7));
+          } else if (input.dateFilter === 'month') {
+            dateThreshold = new Date(now.setMonth(now.getMonth() - 1));
+          }
+        }
+
+        // Build query conditions
+        const conditions = [];
+        if (dateThreshold) {
+          conditions.push(gte(notificationLog.sentAt, dateThreshold));
+        }
+        if (input.typeFilter) {
+          conditions.push(eq(notificationLog.type, input.typeFilter));
+        }
+
+        // Query logs with user info
+        const logs = await database
+          .select({
+            id: notificationLog.id,
+            userId: notificationLog.userId,
+            type: notificationLog.type,
+            jobIds: notificationLog.jobIds,
+            sentAt: notificationLog.sentAt,
+            userName: users.name,
+            userEmail: users.email,
+          })
+          .from(notificationLog)
+          .leftJoin(users, eq(notificationLog.userId, users.id))
+          .where(conditions.length > 0 ? and(...conditions) : undefined)
+          .orderBy(notificationLog.sentAt)
+          .limit(100);
+
+        return logs;
+      }),
+
+    // Email Monitoring: Get statistics
+    getEmailStatistics: adminProcedure
+      .input(z.object({
+        dateFilter: z.enum(['all', 'today', 'week', 'month']),
+      }))
+      .query(async ({ input }) => {
+        const database = await db.getDb();
+        if (!database) {
+          return {
+            totalSent: 0,
+            successful: 0,
+            failed: 0,
+            pending: 0,
+            weeklyDigests: 0,
+            adminAlerts: 0,
+            instantMatches: 0,
+          };
+        }
+
+        const { notificationLog } = await import('../drizzle/schema');
+        const { gte, eq } = await import('drizzle-orm');
+
+        // Calculate date threshold
+        let dateThreshold: Date | undefined;
+        if (input.dateFilter !== 'all') {
+          const now = new Date();
+          if (input.dateFilter === 'today') {
+            dateThreshold = new Date(now.setHours(0, 0, 0, 0));
+          } else if (input.dateFilter === 'week') {
+            dateThreshold = new Date(now.setDate(now.getDate() - 7));
+          } else if (input.dateFilter === 'month') {
+            dateThreshold = new Date(now.setMonth(now.getMonth() - 1));
+          }
+        }
+
+        // Query all logs
+        const logs = await database
+          .select()
+          .from(notificationLog)
+          .where(dateThreshold ? gte(notificationLog.sentAt, dateThreshold) : undefined);
+
+        // Calculate statistics
+        const totalSent = logs.length;
+        const weeklyDigests = logs.filter(l => l.type === 'weekly_digest').length;
+        const adminAlerts = logs.filter(l => l.type === 'admin_alert').length;
+        const instantMatches = logs.filter(l => l.type === 'instant_match').length;
+
+        return {
+          totalSent,
+          successful: totalSent, // All logged emails are considered successful
+          failed: 0, // Failed emails are not logged
+          pending: 0, // No pending tracking yet
+          weeklyDigests,
+          adminAlerts,
+          instantMatches,
+        };
+      }),
+
+    // Email Monitoring: Send test weekly digests
+    sendTestWeeklyDigests: adminProcedure
+      .mutation(async () => {
+        const { sendAllWeeklyDigests } = await import('./emailService');
+        const result = await sendAllWeeklyDigests();
+        return result;
       }),
   }),
 

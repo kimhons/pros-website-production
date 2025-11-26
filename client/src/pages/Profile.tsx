@@ -605,6 +605,52 @@ export default function Profile() {
 }
 
 /**
+ * Preview Email Button Component
+ */
+function PreviewEmailButton() {
+  const sendTestMutation = trpc.profile.sendTestDigest.useMutation({
+    onSuccess: (result) => {
+      if (result.success) {
+        toast.success("Preview email sent! Check your inbox.");
+      } else {
+        toast.info("No high-match jobs found for preview. Try applying to more jobs or adjusting your match score threshold.");
+      }
+    },
+    onError: (error) => {
+      toast.error(`Failed to send preview: ${error.message}`);
+    },
+  });
+
+  return (
+    <div className="flex items-center gap-3">
+      <Button
+        variant="outline"
+        onClick={() => sendTestMutation.mutate()}
+        disabled={sendTestMutation.isPending}
+      >
+        {sendTestMutation.isPending ? (
+          <>
+            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            Sending...
+          </>
+        ) : (
+          <>
+            <svg xmlns="http://www.w3.org/2000/svg" className="mr-2 h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <rect width="20" height="16" x="2" y="4" rx="2"/>
+              <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>
+            </svg>
+            Preview Email
+          </>
+        )}
+      </Button>
+      <p className="text-xs text-gray-500">
+        Send yourself a test weekly digest email
+      </p>
+    </div>
+  );
+}
+
+/**
  * Email Preferences Card Component
  */
 function EmailPreferencesCard() {
@@ -747,8 +793,9 @@ function EmailPreferencesCard() {
           </div>
         </div>
 
-        {/* Save Button */}
-        <div className="flex justify-end pt-2">
+        {/* Action Buttons */}
+        <div className="flex justify-between items-center pt-2">
+          <PreviewEmailButton />
           <Button
             onClick={handleSave}
             disabled={updatePrefsMutation.isPending}
