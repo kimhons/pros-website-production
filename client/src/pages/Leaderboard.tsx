@@ -88,6 +88,28 @@ export default function Leaderboard() {
       </div>
 
       <div className="container max-w-6xl py-12">
+        {/* CTA Banner */}
+        <Card className="mb-8 bg-gradient-to-r from-primary to-primary/80 text-primary-foreground border-none shadow-lg">
+          <CardContent className="py-8">
+            <div className="flex flex-col md:flex-row items-center justify-between gap-6">
+              <div className="text-center md:text-left flex-1">
+                <h2 className="text-3xl font-bold mb-2">Take the Assessment to Join the Ranks</h2>
+                <p className="text-lg text-primary-foreground/90">
+                  Showcase your professional skills and compete with top radiation oncology experts. Complete your assessment today!
+                </p>
+              </div>
+              <div className="flex gap-3 flex-shrink-0">
+                <Link href="/careers">
+                  <Button size="lg" variant="secondary" className="text-lg px-8">
+                    <Award className="h-5 w-5 mr-2" />
+                    View Open Positions
+                  </Button>
+                </Link>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
         {/* Filters and Search */}
         <Card className="mb-8">
           <CardHeader>

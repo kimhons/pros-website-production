@@ -750,3 +750,13 @@
 - [x] Add leaderboard link to footer Quick Links section
 - [x] Test navigation link functionality (verified working)
 - [x] Navigation update complete
+
+## Phase 20: Add CTA Banner to Leaderboard Page
+- [x] Add prominent CTA banner to leaderboard page
+- [x] Use text "Take the Assessment to Join the Ranks"
+- [x] Position banner strategically (after header, before filters)
+- [x] Add visual styling with gradient background (primary to primary/80)
+- [x] Include "View Open Positions" button with Award icon
+- [x] Make banner responsive for mobile devices (flex-col on mobile, flex-row on desktop)
+- [x] Add shadow-lg and border-none for modern appearance
+- [x] CTA banner complete
