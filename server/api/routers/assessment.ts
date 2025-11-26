@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
-import { protectedProcedure, adminProcedure, router } from "../../_core/trpc";
+import { protectedProcedure, adminProcedure, publicProcedure, router } from "../../_core/trpc";
 import { getDb } from "../../db";
 import { assessments, assessmentResponses, applications, assessmentNotes, assessmentNoteMentions, users, jobs } from "../../../drizzle/schema";
 import { eq, and, desc, isNull, isNotNull, sql } from "drizzle-orm";
@@ -1411,6 +1411,171 @@ export const assessmentRouter = router({
         min: Math.round(min * 100) / 100,
         max: Math.round(max * 100) / 100,
         distribution
+      };
+    }),
+
+  /**
+   * Generate share link for assessment (candidate only)
+   */
+  generateShareLink: protectedProcedure
+    .input(z.object({ assessmentId: z.number() }))
+    .mutation(async ({ ctx, input }) => {
+      const db = await getDb();
+      if (!db) throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message: 'Database unavailable' });
+
+      // Get assessment
+      const assessment = await db
+        .select()
+        .from(assessments)
+        .where(eq(assessments.id, input.assessmentId))
+        .limit(1);
+
+      if (!assessment.length) {
+        throw new TRPCError({ code: 'NOT_FOUND', message: 'Assessment not found' });
+      }
+
+      // Verify ownership
+      if (assessment[0].userId !== ctx.user.id) {
+        throw new TRPCError({ code: 'FORBIDDEN', message: 'You can only share your own assessments' });
+      }
+
+      // Must be completed
+      if (assessment[0].status !== 'completed') {
+        throw new TRPCError({ code: 'BAD_REQUEST', message: 'Only completed assessments can be shared' });
+      }
+
+      // Generate unique share token if not exists
+      let shareToken = assessment[0].shareToken;
+      if (!shareToken) {
+        // Generate random token (32 chars)
+        shareToken = Array.from({ length: 32 }, () => 
+          Math.random().toString(36).charAt(2)
+        ).join('');
+      }
+
+      // Update assessment with share token and enable sharing
+      await db
+        .update(assessments)
+        .set({
+          shareToken,
+          isPubliclyShared: 1,
+          sharedAt: assessment[0].sharedAt || new Date()
+        })
+        .where(eq(assessments.id, input.assessmentId));
+
+      return {
+        shareToken,
+        shareUrl: `${process.env.VITE_FRONTEND_FORGE_API_URL || 'http://localhost:3000'}/share/${shareToken}`
+      };
+    }),
+
+  /**
+   * Revoke share link (candidate only)
+   */
+  revokeShareLink: protectedProcedure
+    .input(z.object({ assessmentId: z.number() }))
+    .mutation(async ({ ctx, input }) => {
+      const db = await getDb();
+      if (!db) throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message: 'Database unavailable' });
+
+      // Get assessment
+      const assessment = await db
+        .select()
+        .from(assessments)
+        .where(eq(assessments.id, input.assessmentId))
+        .limit(1);
+
+      if (!assessment.length) {
+        throw new TRPCError({ code: 'NOT_FOUND', message: 'Assessment not found' });
+      }
+
+      // Verify ownership
+      if (assessment[0].userId !== ctx.user.id) {
+        throw new TRPCError({ code: 'FORBIDDEN', message: 'You can only revoke your own share links' });
+      }
+
+      // Disable sharing
+      await db
+        .update(assessments)
+        .set({ isPubliclyShared: 0 })
+        .where(eq(assessments.id, input.assessmentId));
+
+      return { success: true };
+    }),
+
+  /**
+   * Get public assessment by share token (no auth required)
+   */
+  getPublicAssessment: publicProcedure
+    .input(z.object({ shareToken: z.string() }))
+    .query(async ({ input }) => {
+      const db = await getDb();
+      if (!db) throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message: 'Database unavailable' });
+
+      // Get assessment by share token
+      const assessment = await db
+        .select()
+        .from(assessments)
+        .where(and(
+          eq(assessments.shareToken, input.shareToken),
+          eq(assessments.isPubliclyShared, 1),
+          eq(assessments.status, 'completed')
+        ))
+        .limit(1);
+
+      if (!assessment.length) {
+        throw new TRPCError({ code: 'NOT_FOUND', message: 'Shared assessment not found or no longer public' });
+      }
+
+      const result = assessment[0];
+
+      // Increment view count
+      await db
+        .update(assessments)
+        .set({ shareViewCount: (result.shareViewCount || 0) + 1 })
+        .where(eq(assessments.id, result.id));
+
+      // Get dimension scores
+      const dimensionScores: Record<string, number> = {};
+      Object.entries(dimensionToColumnMap).forEach(([dimension, column]) => {
+        const score = result[column as keyof typeof result];
+        dimensionScores[dimension] = score ? Number(score) : 0;
+      });
+
+      // Calculate red flags
+      const redFlags: string[] = [];
+      Object.entries(dimensionToColumnMap).forEach(([dimension, column]) => {
+        const score = result[column as keyof typeof result];
+        if (score && Number(score) < redFlagThresholds[dimension as AssessmentDimension]) {
+          redFlags.push(dimension);
+        }
+      });
+
+      // Get job title (optional, may not exist)
+      let jobTitle = 'Professional Assessment';
+      try {
+        const job = await db
+          .select()
+          .from(jobs)
+          .where(eq(jobs.id, result.jobId))
+          .limit(1);
+        if (job.length > 0) {
+          jobTitle = job[0].title;
+        }
+      } catch (e) {
+        // Job may have been deleted, use default
+      }
+
+      return {
+        id: result.id,
+        overallScore: result.overallScore,
+        compatibilityScore: result.compatibilityScore,
+        completedAt: result.completedAt,
+        timeSpentMinutes: result.timeSpentMinutes,
+        dimensionScores,
+        redFlags,
+        jobTitle,
+        shareViewCount: (result.shareViewCount || 0) + 1 // Include incremented count
       };
     })
 });

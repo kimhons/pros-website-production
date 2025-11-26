@@ -595,3 +595,43 @@
 - [x] Add route to App.tsx for /my-assessment/:id
 - [x] Write vitest tests for candidate results procedures (6 tests, all passing)
 - [x] Test complete candidate experience flow
+
+## Phase 15: Social Sharing for Assessment Results
+- [x] Update database schema for sharing features
+  - [x] Add shareToken field to assessments table (unique random token)
+  - [x] Add isPubliclyShared boolean field (default false)
+  - [x] Add shareViewCount field to track analytics
+  - [x] Add sharedAt timestamp field
+  - [x] Push database schema changes (migration 0017)
+- [x] Build backend API for share management
+  - [x] Create generateShareLink procedure (creates token, enables sharing)
+  - [x] Create revokeShareLink procedure (disables sharing)
+  - [x] Create getPublicAssessment procedure (fetch by shareToken)
+  - [x] Add share view tracking (increment shareViewCount)
+- [x] Create public results view page
+  - [x] Create /share/:token route
+  - [x] Build PublicAssessmentResults component
+  - [x] Display overall score and dimension breakdown
+  - [x] Show radar chart visualization
+  - [x] Add PROS branding and professional layout
+  - [x] Hide sensitive information (personal details, job application info)
+  - [x] Add "Create Your Own Assessment" CTA with links to careers
+- [x] Add sharing controls to candidate portal
+  - [x] Add "Share Results" section to MyAssessment page
+  - [x] Create ShareResultsSection component with enable/disable functionality
+  - [x] Display shareable link when enabled
+  - [x] Add copy-to-clipboard functionality with visual feedback
+  - [x] Show share view count analytics
+  - [x] Add "Revoke Link" button
+- [x] Integrate social media share buttons
+  - [x] Add LinkedIn share button with pre-filled text
+  - [x] Add Twitter share button with hashtags (#ProfessionalDevelopment #RadiationOncology)
+  - [x] Add Facebook share button
+  - [x] Add email share option with pre-filled subject and body
+- [x] Testing and validation
+  - [x] Write vitest tests for share link generation (8 tests, all passing)
+  - [x] Test authorization (only owner can enable/disable sharing)
+  - [x] Test public access without authentication
+  - [x] Test share link revocation
+  - [x] Test token reuse for multiple generations
+  - [x] Verify analytics tracking (view count increments)

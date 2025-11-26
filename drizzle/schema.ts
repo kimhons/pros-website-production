@@ -343,6 +343,11 @@ export const assessments = mysqlTable("assessments", {
   reminderSentAt: timestamp("reminderSentAt"), // When reminder email was sent
   expiresAt: timestamp("expiresAt"), // When assessment expires (14 days from invitation by default)
   selectedQuestions: text("selectedQuestions"), // JSON array of 60 randomly selected question IDs for this assessment
+  // Social sharing
+  shareToken: varchar("shareToken", { length: 64 }).unique(), // Unique token for public sharing
+  isPubliclyShared: int("isPubliclyShared").default(0).notNull(), // 0 = private, 1 = public
+  shareViewCount: int("shareViewCount").default(0).notNull(), // Number of times shared link was viewed
+  sharedAt: timestamp("sharedAt"), // When sharing was first enabled
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 });
