@@ -1438,3 +1438,21 @@
   - [x] Connect to real application data
   - [x] Implement loading and empty states
   - [x] Add refresh functionality
+
+
+## Candidate Comparison Mode ✅ COMPLETE
+- [x] Add selection functionality to AI widget
+  - [x] Add checkbox to each candidate card
+  - [x] Track selected candidates in state
+  - [x] Show selection count and compare button
+  - [x] Limit selection to 2-3 candidates
+- [x] Build comparison modal
+  - [x] Create side-by-side comparison layout
+  - [x] Display all scores in comparison table
+  - [x] Show highlights and concerns side-by-side
+  - [x] Add visual indicators for best scores
+  - [x] Include AI recommendation comparison
+- [x] Polish and test
+  - [x] Add responsive design for mobile
+  - [x] Implement clear selection functionality
+  - [x] Add helpful tooltips and guidance

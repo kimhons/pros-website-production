@@ -1,6 +1,13 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { trpc } from "@/lib/trpc";
 import { 
   Sparkles, 
@@ -11,13 +18,16 @@ import {
   CheckCircle, 
   AlertCircle,
   Loader2,
-  RefreshCw
+  RefreshCw,
+  GitCompare
 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
 export default function AICandidateWidget() {
   const [limit] = useState(3);
+  const [selectedCandidates, setSelectedCandidates] = useState<number[]>([]);
+  const [showComparison, setShowComparison] = useState(false);
   const { data: recommendations, isLoading, refetch, isRefetching } = trpc.employer.getAIRecommendations.useQuery(
     { limit },
     {
@@ -50,6 +60,33 @@ export default function AICandidateWidget() {
   const handleRefresh = () => {
     refetch();
     toast.info("Refreshing recommendations...");
+  };
+
+  const toggleSelection = (applicationId: number) => {
+    setSelectedCandidates(prev => {
+      if (prev.includes(applicationId)) {
+        return prev.filter(id => id !== applicationId);
+      } else {
+        if (prev.length >= 3) {
+          toast.warning("You can compare up to 3 candidates at a time");
+          return prev;
+        }
+        return [...prev, applicationId];
+      }
+    });
+  };
+
+  const handleCompare = () => {
+    if (selectedCandidates.length < 2) {
+      toast.error("Please select at least 2 candidates to compare");
+      return;
+    }
+    setShowComparison(true);
+  };
+
+  const clearSelection = () => {
+    setSelectedCandidates([]);
+    setShowComparison(false);
   };
 
   if (isLoading) {
@@ -119,6 +156,7 @@ export default function AICandidateWidget() {
   }
 
   return (
+    <>
     <Card className="border-2 border-blue-200 bg-gradient-to-br from-blue-50 to-white">
       <CardHeader>
         <div className="flex items-center justify-between">
@@ -131,18 +169,42 @@ export default function AICandidateWidget() {
               Top {recommendations.length} candidates ranked by AI analysis
             </CardDescription>
           </div>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleRefresh}
-            disabled={isRefetching}
-          >
-            {isRefetching ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <RefreshCw className="h-4 w-4" />
+          <div className="flex items-center gap-2">
+            {selectedCandidates.length > 0 && (
+              <>
+                <Badge variant="outline" className="bg-blue-100 text-blue-800">
+                  {selectedCandidates.length} selected
+                </Badge>
+                <Button
+                  size="sm"
+                  onClick={handleCompare}
+                  disabled={selectedCandidates.length < 2}
+                >
+                  <GitCompare className="h-4 w-4 mr-2" />
+                  Compare
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={clearSelection}
+                >
+                  <X className="h-4 w-4" />
+                </Button>
+              </>
             )}
-          </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleRefresh}
+              disabled={isRefetching}
+            >
+              {isRefetching ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <RefreshCw className="h-4 w-4" />
+              )}
+            </Button>
+          </div>
         </div>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -150,15 +212,23 @@ export default function AICandidateWidget() {
           <Card key={candidate.applicationId} className="border-l-4 border-l-blue-500">
             <CardContent className="pt-6">
               {/* Header */}
-              <div className="flex items-start justify-between mb-4">
-                <div className="flex-1">
-                  <div className="flex items-center gap-3 mb-2">
-                    <h3 className="text-lg font-semibold">{candidate.candidateName}</h3>
-                    <Badge variant="outline" className={getActionColor(candidate.recommendedAction)}>
-                      {candidate.recommendedAction.toUpperCase()}
-                    </Badge>
+              <div className="flex items-start gap-3 mb-4">
+                <input
+                  type="checkbox"
+                  checked={selectedCandidates.includes(candidate.applicationId)}
+                  onChange={() => toggleSelection(candidate.applicationId)}
+                  className="mt-1 h-5 w-5 rounded border-gray-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                />
+                <div className="flex-1 flex items-start justify-between">
+                  <div className="flex-1">
+                    <div className="flex items-center gap-3 mb-2">
+                      <h3 className="text-lg font-semibold">{candidate.candidateName}</h3>
+                      <Badge variant="outline" className={getActionColor(candidate.recommendedAction)}>
+                        {candidate.recommendedAction.toUpperCase()}
+                      </Badge>
+                    </div>
+                    <p className="text-sm text-gray-600">{candidate.jobTitle}</p>
                   </div>
-                  <p className="text-sm text-gray-600">{candidate.jobTitle}</p>
                 </div>
                 <div className={`px-4 py-2 rounded-lg border-2 ${getScoreColor(candidate.overallScore)}`}>
                   <div className="text-center">
@@ -283,5 +353,262 @@ export default function AICandidateWidget() {
         ))}
       </CardContent>
     </Card>
+
+    {/* Comparison Modal */}
+    <Dialog open={showComparison} onOpenChange={setShowComparison}>
+      <DialogContent className="max-w-6xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <GitCompare className="h-5 w-5" />
+            Candidate Comparison
+          </DialogTitle>
+          <DialogDescription>
+            Side-by-side comparison of {selectedCandidates.length} selected candidates
+          </DialogDescription>
+        </DialogHeader>
+
+        {(() => {
+          const selectedData = recommendations?.filter(c => 
+            selectedCandidates.includes(c.applicationId)
+          ) || [];
+
+          if (selectedData.length === 0) return null;
+
+          return (
+            <div className="space-y-6">
+              {/* Score Comparison Table */}
+              <div>
+                <h3 className="text-lg font-semibold mb-3">Score Comparison</h3>
+                <div className="overflow-x-auto">
+                  <table className="w-full border-collapse">
+                    <thead>
+                      <tr className="bg-gray-50">
+                        <th className="border p-3 text-left font-semibold">Metric</th>
+                        {selectedData.map(candidate => (
+                          <th key={candidate.applicationId} className="border p-3 text-center">
+                            <div className="font-semibold">{candidate.candidateName}</div>
+                            <div className="text-xs text-gray-600 font-normal">{candidate.jobTitle}</div>
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td className="border p-3 font-medium">Overall Score</td>
+                        {selectedData.map(candidate => {
+                          const isHighest = candidate.overallScore === Math.max(...selectedData.map(c => c.overallScore));
+                          return (
+                            <td key={candidate.applicationId} className="border p-3 text-center">
+                              <div className={`inline-flex items-center gap-2 px-3 py-1 rounded-lg border-2 ${
+                                isHighest ? 'bg-green-50 border-green-500 text-green-900 font-bold' : getScoreColor(candidate.overallScore)
+                              }`}>
+                                <span className="text-2xl">{candidate.overallScore}</span>
+                                {isHighest && <CheckCircle className="h-5 w-5 text-green-600" />}
+                              </div>
+                            </td>
+                          );
+                        })}
+                      </tr>
+                      <tr className="bg-gray-50">
+                        <td className="border p-3 font-medium">Match Score</td>
+                        {selectedData.map(candidate => {
+                          const isHighest = candidate.matchScore === Math.max(...selectedData.map(c => c.matchScore));
+                          return (
+                            <td key={candidate.applicationId} className="border p-3 text-center">
+                              <span className={isHighest ? 'font-bold text-green-600' : ''}>
+                                {candidate.matchScore}
+                                {isHighest && ' ✓'}
+                              </span>
+                            </td>
+                          );
+                        })}
+                      </tr>
+                      <tr>
+                        <td className="border p-3 font-medium">Experience Score</td>
+                        {selectedData.map(candidate => {
+                          const isHighest = candidate.experienceScore === Math.max(...selectedData.map(c => c.experienceScore));
+                          return (
+                            <td key={candidate.applicationId} className="border p-3 text-center">
+                              <span className={isHighest ? 'font-bold text-green-600' : ''}>
+                                {candidate.experienceScore}
+                                {isHighest && ' ✓'}
+                              </span>
+                            </td>
+                          );
+                        })}
+                      </tr>
+                      <tr className="bg-gray-50">
+                        <td className="border p-3 font-medium">Skills Score</td>
+                        {selectedData.map(candidate => {
+                          const isHighest = candidate.skillsScore === Math.max(...selectedData.map(c => c.skillsScore));
+                          return (
+                            <td key={candidate.applicationId} className="border p-3 text-center">
+                              <span className={isHighest ? 'font-bold text-green-600' : ''}>
+                                {candidate.skillsScore}
+                                {isHighest && ' ✓'}
+                              </span>
+                            </td>
+                          );
+                        })}
+                      </tr>
+                      <tr>
+                        <td className="border p-3 font-medium">Culture Fit Score</td>
+                        {selectedData.map(candidate => {
+                          const isHighest = candidate.cultureFitScore === Math.max(...selectedData.map(c => c.cultureFitScore));
+                          return (
+                            <td key={candidate.applicationId} className="border p-3 text-center">
+                              <span className={isHighest ? 'font-bold text-green-600' : ''}>
+                                {candidate.cultureFitScore}
+                                {isHighest && ' ✓'}
+                              </span>
+                            </td>
+                          );
+                        })}
+                      </tr>
+                      <tr className="bg-gray-50">
+                        <td className="border p-3 font-medium">AI Confidence</td>
+                        {selectedData.map(candidate => {
+                          const isHighest = candidate.confidence === Math.max(...selectedData.map(c => c.confidence));
+                          return (
+                            <td key={candidate.applicationId} className="border p-3 text-center">
+                              <span className={isHighest ? 'font-bold text-green-600' : ''}>
+                                {candidate.confidence}%
+                                {isHighest && ' ✓'}
+                              </span>
+                            </td>
+                          );
+                        })}
+                      </tr>
+                      <tr>
+                        <td className="border p-3 font-medium">Recommended Action</td>
+                        {selectedData.map(candidate => (
+                          <td key={candidate.applicationId} className="border p-3 text-center">
+                            <Badge variant="outline" className={getActionColor(candidate.recommendedAction)}>
+                              {candidate.recommendedAction.toUpperCase()}
+                            </Badge>
+                          </td>
+                        ))}
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {/* AI Insights Comparison */}
+              <div>
+                <h3 className="text-lg font-semibold mb-3">AI Insights</h3>
+                <div className="grid gap-4" style={{ gridTemplateColumns: `repeat(${selectedData.length}, 1fr)` }}>
+                  {selectedData.map(candidate => (
+                    <Card key={candidate.applicationId}>
+                      <CardHeader>
+                        <CardTitle className="text-base">{candidate.candidateName}</CardTitle>
+                      </CardHeader>
+                      <CardContent className="space-y-3">
+                        <div className="p-3 bg-blue-50 rounded-lg border border-blue-200">
+                          <div className="flex items-start gap-2">
+                            <Sparkles className="h-4 w-4 text-blue-600 mt-0.5 flex-shrink-0" />
+                            <p className="text-sm text-blue-900 italic">{candidate.aiInsight}</p>
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              </div>
+
+              {/* Key Highlights Comparison */}
+              <div>
+                <h3 className="text-lg font-semibold mb-3">Key Highlights</h3>
+                <div className="grid gap-4" style={{ gridTemplateColumns: `repeat(${selectedData.length}, 1fr)` }}>
+                  {selectedData.map(candidate => (
+                    <Card key={candidate.applicationId}>
+                      <CardHeader>
+                        <CardTitle className="text-base">{candidate.candidateName}</CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                        <ul className="space-y-2">
+                          {candidate.keyHighlights.map((highlight, i) => (
+                            <li key={i} className="text-sm text-gray-700 flex items-start gap-2">
+                              <CheckCircle className="h-4 w-4 text-green-600 mt-0.5 flex-shrink-0" />
+                              <span>{highlight}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              </div>
+
+              {/* Match Reasons Comparison */}
+              <div>
+                <h3 className="text-lg font-semibold mb-3">Why They Match</h3>
+                <div className="grid gap-4" style={{ gridTemplateColumns: `repeat(${selectedData.length}, 1fr)` }}>
+                  {selectedData.map(candidate => (
+                    <Card key={candidate.applicationId}>
+                      <CardHeader>
+                        <CardTitle className="text-base">{candidate.candidateName}</CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                        <ul className="space-y-2">
+                          {candidate.matchReasons.map((reason, i) => (
+                            <li key={i} className="text-sm text-gray-700 flex items-start gap-2">
+                              <span className="text-blue-600 mt-1">•</span>
+                              <span>{reason}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              </div>
+
+              {/* Potential Concerns Comparison */}
+              <div>
+                <h3 className="text-lg font-semibold mb-3">Areas to Explore</h3>
+                <div className="grid gap-4" style={{ gridTemplateColumns: `repeat(${selectedData.length}, 1fr)` }}>
+                  {selectedData.map(candidate => (
+                    <Card key={candidate.applicationId}>
+                      <CardHeader>
+                        <CardTitle className="text-base flex items-center gap-2">
+                          {candidate.candidateName}
+                          <AlertCircle className="h-4 w-4 text-yellow-600" />
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                        {candidate.potentialConcerns.length > 0 ? (
+                          <ul className="space-y-2">
+                            {candidate.potentialConcerns.map((concern, i) => (
+                              <li key={i} className="text-sm text-gray-700 flex items-start gap-2">
+                                <span className="text-yellow-600 mt-1">•</span>
+                                <span>{concern}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <p className="text-sm text-gray-500 italic">No major concerns identified</p>
+                        )}
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              </div>
+
+              {/* Action Buttons */}
+              <div className="flex justify-end gap-3 pt-4 border-t">
+                <Button variant="outline" onClick={clearSelection}>
+                  Clear Selection
+                </Button>
+                <Button onClick={() => setShowComparison(false)}>
+                  Close Comparison
+                </Button>
+              </div>
+            </div>
+          );
+        })()}
+      </DialogContent>
+    </Dialog>
+  </>
   );
 }
