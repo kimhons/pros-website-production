@@ -534,3 +534,17 @@
 - [x] Update NotesSection component with mention helper text
 - [x] Add mention highlighting in note display (blue badges)
 - [x] Write vitest tests for mention parsing and notifications (13 tests, all passing)
+
+## Phase 12: Batch Operations for Assessments
+- [x] Create backend procedure for bulk delete assessments (batchDelete)
+- [x] Create backend procedure for bulk extend deadlines (batchExtendDeadline)
+- [x] Create backend procedure for bulk send reminders (batchSendReminders)
+- [x] Update Assessments page with checkbox selection
+- [x] Add "Select All" checkbox in table header
+- [x] Add batch action toolbar showing selection count and actions
+- [x] Add "Delete Selected" button with confirmation dialog
+- [x] Add "Extend Deadline" dropdown (+7 days, +14 days)
+- [x] Add "Send Reminders" button for selected assessments
+- [x] Add "Clear Selection" button
+- [x] Implement toggleSelection and toggleSelectAll functions
+- [x] Write vitest tests for batch operations (9 tests, all passing)

@@ -1054,6 +1054,184 @@ export const assessmentRouter = router({
     }),
 
   /**
+   * Batch delete assessments
+   */
+  batchDelete: adminProcedure
+    .input(z.object({
+      assessmentIds: z.array(z.number()).min(1)
+    }))
+    .mutation(async ({ input }) => {
+      const db = await getDb();
+      if (!db) throw new Error("Database not available");
+
+      // Delete related records first
+      await db.delete(assessmentResponses).where(
+        sql`${assessmentResponses.assessmentId} IN (${sql.join(input.assessmentIds.map(id => sql`${id}`), sql`, `)})`
+      );
+      
+      await db.delete(assessmentNotes).where(
+        sql`${assessmentNotes.assessmentId} IN (${sql.join(input.assessmentIds.map(id => sql`${id}`), sql`, `)})`
+      );
+
+      // Delete assessments
+      await db.delete(assessments).where(
+        sql`${assessments.id} IN (${sql.join(input.assessmentIds.map(id => sql`${id}`), sql`, `)})`
+      );
+
+      return {
+        success: true,
+        deletedCount: input.assessmentIds.length
+      };
+    }),
+
+  /**
+   * Batch extend deadlines
+   */
+  batchExtendDeadline: adminProcedure
+    .input(z.object({
+      assessmentIds: z.array(z.number()).min(1),
+      days: z.number().min(1).max(90)
+    }))
+    .mutation(async ({ input }) => {
+      const db = await getDb();
+      if (!db) throw new Error("Database not available");
+
+      // Extend deadline for each assessment
+      for (const assessmentId of input.assessmentIds) {
+        const assessment = await db
+          .select({ expiresAt: assessments.expiresAt })
+          .from(assessments)
+          .where(eq(assessments.id, assessmentId))
+          .limit(1);
+
+        if (assessment.length > 0 && assessment[0].expiresAt) {
+          const currentExpiry = new Date(assessment[0].expiresAt);
+          const newExpiry = new Date(currentExpiry.getTime() + input.days * 24 * 60 * 60 * 1000);
+
+          await db
+            .update(assessments)
+            .set({ expiresAt: newExpiry })
+            .where(eq(assessments.id, assessmentId));
+        }
+      }
+
+      return {
+        success: true,
+        updatedCount: input.assessmentIds.length
+      };
+    }),
+
+  /**
+   * Batch send reminders
+   */
+  batchSendReminders: adminProcedure
+    .input(z.object({
+      assessmentIds: z.array(z.number()).min(1)
+    }))
+    .mutation(async ({ input }) => {
+      const db = await getDb();
+      if (!db) throw new Error("Database not available");
+
+      let sentCount = 0;
+      let errorCount = 0;
+
+      for (const assessmentId of input.assessmentIds) {
+        try {
+          // Get assessment with application info
+          const assessment = await db
+            .select({
+              id: assessments.id,
+              applicationId: assessments.applicationId,
+              jobId: assessments.jobId,
+              reminderSentAt: assessments.reminderSentAt
+            })
+            .from(assessments)
+            .where(eq(assessments.id, assessmentId))
+            .limit(1);
+
+          if (assessment.length === 0) continue;
+
+          const app = await db
+            .select({
+              firstName: applications.firstName,
+              lastName: applications.lastName,
+              email: applications.email
+            })
+            .from(applications)
+            .where(eq(applications.id, assessment[0].applicationId))
+            .limit(1);
+
+          if (app.length === 0 || !app[0].email) continue;
+
+          const job = await db
+            .select({ title: jobs.title })
+            .from(jobs)
+            .where(eq(jobs.id, assessment[0].jobId))
+            .limit(1);
+
+          const jobTitle = job.length > 0 ? job[0].title : 'Position';
+
+          // Send reminder email
+          const { sendEmail } = await import("../../_core/email");
+          await sendEmail({
+            to: app[0].email,
+            subject: `Reminder: Complete Your Assessment for ${jobTitle}`,
+            html: `<!DOCTYPE html>
+<html>
+<head>
+  <style>
+    body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
+    .container { max-width: 600px; margin: 0 auto; padding: 20px; }
+    .header { background: #1e3a8a; color: white; padding: 30px; text-align: center; }
+    .content { padding: 30px; background: #f9fafb; }
+    .button { display: inline-block; padding: 12px 24px; background: #1e3a8a; color: white; text-decoration: none; border-radius: 5px; margin: 20px 0; }
+    .footer { padding: 20px; text-align: center; color: #666; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>Assessment Reminder</h1>
+    </div>
+    <div class="content">
+      <p>Hello ${app[0].firstName},</p>
+      <p>This is a friendly reminder that you have a pending assessment for the <strong>${jobTitle}</strong> position.</p>
+      <p>We noticed you haven't completed your assessment yet. Please take a moment to complete it at your earliest convenience.</p>
+      <p style="text-align: center;">
+        <a href="${process.env.VITE_OAUTH_PORTAL_URL || 'https://app.manus.im'}/assessment/${assessmentId}" class="button">Complete Assessment Now</a>
+      </p>
+      <p>If you have any questions or need assistance, please don't hesitate to reach out.</p>
+      <p>Best regards,<br>PROS Staffing Team</p>
+    </div>
+    <div class="footer">
+      <p>Precision Radiation Oncology Solutions</p>
+    </div>
+  </div>
+</body>
+</html>`
+          });
+
+          // Update reminder sent timestamp
+          await db
+            .update(assessments)
+            .set({ reminderSentAt: new Date() })
+            .where(eq(assessments.id, assessmentId));
+
+          sentCount++;
+        } catch (error) {
+          console.error(`Failed to send reminder for assessment ${assessmentId}:`, error);
+          errorCount++;
+        }
+      }
+
+      return {
+        success: true,
+        sentCount,
+        errorCount
+      };
+    }),
+
+  /**
    * Check if assessment has expired
    */
   checkExpiration: adminProcedure

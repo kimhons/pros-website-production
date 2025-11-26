@@ -15,6 +15,44 @@ export default function AdminAssessments() {
   const [sortBy, setSortBy] = useState<"date" | "score" | "compatibility">("date");
   const [filterRedFlags, setFilterRedFlags] = useState<"all" | "yes" | "no">("all");
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+
+  const utils = trpc.useUtils();
+  const batchDelete = trpc.assessment.batchDelete.useMutation({
+    onSuccess: () => {
+      utils.assessment.getAllCompleted.invalidate();
+      setSelectedIds([]);
+      setShowDeleteDialog(false);
+    }
+  });
+
+  const batchExtendDeadline = trpc.assessment.batchExtendDeadline.useMutation({
+    onSuccess: () => {
+      utils.assessment.getAllCompleted.invalidate();
+      setSelectedIds([]);
+    }
+  });
+
+  const batchSendReminders = trpc.assessment.batchSendReminders.useMutation({
+    onSuccess: () => {
+      utils.assessment.getAllCompleted.invalidate();
+      setSelectedIds([]);
+    }
+  });
+
+  const toggleSelection = (id: number) => {
+    setSelectedIds(prev => 
+      prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]
+    );
+  };
+
+  const toggleSelectAll = () => {
+    if (selectedIds.length === filtered.length) {
+      setSelectedIds([]);
+    } else {
+      setSelectedIds(filtered.map(a => a.id));
+    }
+  };
 
   const { data: assessments, isLoading } = trpc.assessment.getAllCompleted.useQuery();
 
@@ -92,6 +130,66 @@ export default function AdminAssessments() {
           Review and analyze candidate personality assessments
         </p>
       </div>
+
+      {/* Batch Actions Toolbar */}
+      {selectedIds.length > 0 && (
+        <Card className="bg-blue-50 border-blue-200">
+          <CardContent className="py-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-4">
+                <span className="font-medium text-blue-900">
+                  {selectedIds.length} selected
+                </span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setSelectedIds([])}
+                >
+                  Clear Selection
+                </Button>
+              </div>
+              <div className="flex items-center gap-2">
+                <Select
+                  onValueChange={(value) => {
+                    if (value === "7") {
+                      batchExtendDeadline.mutate({ assessmentIds: selectedIds, days: 7 });
+                    } else if (value === "14") {
+                      batchExtendDeadline.mutate({ assessmentIds: selectedIds, days: 14 });
+                    }
+                  }}
+                >
+                  <SelectTrigger className="w-[180px]">
+                    <SelectValue placeholder="Extend Deadline" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="7">+7 Days</SelectItem>
+                    <SelectItem value="14">+14 Days</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => batchSendReminders.mutate({ assessmentIds: selectedIds })}
+                  disabled={batchSendReminders.isPending}
+                >
+                  {batchSendReminders.isPending ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    "Send Reminders"
+                  )}
+                </Button>
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  onClick={() => setShowDeleteDialog(true)}
+                >
+                  Delete Selected
+                </Button>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Statistics Cards */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
@@ -181,7 +279,13 @@ export default function AdminAssessments() {
       {/* Assessment List */}
       <div className="space-y-4">
         <div className="flex items-center justify-between">
-          <div>
+          <div className="flex items-center gap-3">
+            <input
+              type="checkbox"
+              checked={selectedIds.length === filtered.length && filtered.length > 0}
+              onChange={toggleSelectAll}
+              className="w-4 h-4 cursor-pointer"
+            />
             <h2 className="text-xl font-semibold">
               Completed Assessments ({filtered.length})
             </h2>
@@ -235,6 +339,41 @@ export default function AdminAssessments() {
           </Card>
         ) : (
           <div className="grid grid-cols-1 gap-4">
+            {/* Delete Confirmation Dialog */}
+            {showDeleteDialog && (
+              <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+                <Card className="w-full max-w-md">
+                  <CardHeader>
+                    <CardTitle>Confirm Deletion</CardTitle>
+                    <CardDescription>
+                      Are you sure you want to delete {selectedIds.length} assessment(s)? This action cannot be undone.
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="flex justify-end gap-2">
+                      <Button
+                        variant="outline"
+                        onClick={() => setShowDeleteDialog(false)}
+                      >
+                        Cancel
+                      </Button>
+                      <Button
+                        variant="destructive"
+                        onClick={() => batchDelete.mutate({ assessmentIds: selectedIds })}
+                        disabled={batchDelete.isPending}
+                      >
+                        {batchDelete.isPending ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          "Delete"
+                        )}
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
+            )}
+
             {filtered.map((assessment) => {
               const hasRedFlags = assessment.redFlags && assessment.redFlags.length > 0;
               const overallScore = Number(assessment.overallScore);
@@ -254,16 +393,9 @@ export default function AdminAssessments() {
                           checked={selectedIds.includes(assessment.id)}
                           onChange={(e) => {
                             e.stopPropagation();
-                            if (e.target.checked) {
-                              if (selectedIds.length < 3) {
-                                setSelectedIds([...selectedIds, assessment.id]);
-                              }
-                            } else {
-                              setSelectedIds(selectedIds.filter(id => id !== assessment.id));
-                            }
+                            toggleSelection(assessment.id);
                           }}
                           className="w-4 h-4 cursor-pointer"
-                          disabled={!selectedIds.includes(assessment.id) && selectedIds.length >= 3}
                         />
                       </div>
                       {/* Application Info */}
