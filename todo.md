@@ -742,3 +742,11 @@
   - [x] Test time period filtering (week, month, all-time)
   - [x] Verify privacy (only opted-in candidates shown)
   - [x] Test dimension scores inclusion in leaderboard entries
+
+## Phase 19: Add Leaderboard to Navigation Menu
+- [x] Locate main navigation component (Home.tsx)
+- [x] Add "Leaderboard" link to navigation menu (after Careers, before Contact Us)
+- [x] Position link appropriately in menu order
+- [x] Add leaderboard link to footer Quick Links section
+- [x] Test navigation link functionality (verified working)
+- [x] Navigation update complete

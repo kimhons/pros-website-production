@@ -49,6 +49,9 @@ export default function Home() {
               <Link href="/careers">
                 <span className="hover:text-secondary transition-colors cursor-pointer">Careers</span>
               </Link>
+              <Link href="/leaderboard">
+                <span className="hover:text-secondary transition-colors cursor-pointer">Leaderboard</span>
+              </Link>
               <Link href="/contact">
                 <Button variant="secondary" size="sm">Contact Us</Button>
               </Link>
@@ -294,6 +297,7 @@ export default function Home() {
                 <li><Link href="/newsletter"><span className="hover:text-secondary transition-colors cursor-pointer">Newsletter</span></Link></li>
                 <li><Link href="/tools"><span className="hover:text-secondary transition-colors cursor-pointer">Tools</span></Link></li>
                 <li><Link href="/careers"><span className="hover:text-secondary transition-colors cursor-pointer">Careers</span></Link></li>
+                <li><Link href="/leaderboard"><span className="hover:text-secondary transition-colors cursor-pointer">Leaderboard</span></Link></li>
               </ul>
             </div>
             <div>
