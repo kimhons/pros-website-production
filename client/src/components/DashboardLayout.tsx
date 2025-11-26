@@ -21,7 +21,7 @@ import {
 } from "@/components/ui/sidebar";
 import { APP_LOGO, APP_TITLE, getLoginUrl } from "@/const";
 import { useIsMobile } from "@/hooks/useMobile";
-import { LayoutDashboard, LogOut, PanelLeft, Users, Briefcase, FileText, Mail, BookOpen, BarChart3, MessageSquare, Sparkles } from "lucide-react";
+import { LayoutDashboard, LogOut, PanelLeft, Users, Briefcase, FileText, Mail, BookOpen, BarChart3, MessageSquare, Sparkles, Download } from "lucide-react";
 import { CSSProperties, useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { DashboardLayoutSkeleton } from './DashboardLayoutSkeleton';
@@ -31,6 +31,7 @@ import { NotificationBell } from "./NotificationBell";
 const menuItems = [
   { icon: LayoutDashboard, label: "Dashboard", path: "/admin" },
   { icon: Briefcase, label: "Jobs", path: "/admin/jobs" },
+  { icon: Download, label: "Job Imports", path: "/admin/job-imports" },
   { icon: FileText, label: "Applications", path: "/admin/applications" },
   { icon: Mail, label: "Contacts", path: "/admin/contacts" },
   { icon: Users, label: "Subscribers", path: "/admin/subscribers" },

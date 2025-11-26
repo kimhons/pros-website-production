@@ -76,6 +76,7 @@ export const jobs = mysqlTable("jobs", {
   salaryRange: varchar("salaryRange", { length: 100 }),
   isActive: int("isActive").default(1).notNull(), // 1 = active, 0 = inactive
   externalJobId: varchar("externalJobId", { length: 100 }), // For imported jobs from external sources
+  importSourceId: int("importSourceId"), // Foreign key to jobImportSources (null for manually posted jobs)
   postedDate: timestamp("postedDate").defaultNow().notNull(),
   closingDate: timestamp("closingDate"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
@@ -714,3 +715,44 @@ export const templateImports = mysqlTable("templateImports", {
 
 export type TemplateImport = typeof templateImports.$inferSelect;
 export type InsertTemplateImport = typeof templateImports.$inferInsert;
+
+
+/**
+ * Job Import Sources - External job board configurations
+ */
+export const jobImportSources = mysqlTable("jobImportSources", {
+  id: int("id").autoincrement().primaryKey(),
+  name: varchar("name", { length: 255 }).notNull(), // e.g., "Indeed API", "LinkedIn Jobs"
+  source: varchar("source", { length: 100 }).notNull(), // e.g., "indeed", "linkedin", "custom"
+  apiKey: text("apiKey"), // Encrypted API key
+  apiSecret: text("apiSecret"), // Encrypted API secret
+  config: text("config"), // JSON: source-specific configuration (filters, location, etc.)
+  syncFrequency: int("syncFrequency").default(24).notNull(), // Hours between syncs
+  isActive: int("isActive").default(1).notNull(), // 1 = active, 0 = paused
+  lastSyncAt: timestamp("lastSyncAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type JobImportSource = typeof jobImportSources.$inferSelect;
+export type InsertJobImportSource = typeof jobImportSources.$inferInsert;
+
+/**
+ * Job Import Logs - History of sync operations
+ */
+export const jobImportLogs = mysqlTable("jobImportLogs", {
+  id: int("id").autoincrement().primaryKey(),
+  sourceId: int("sourceId").notNull(), // Foreign key to jobImportSources
+  status: varchar("status", { length: 50 }).notNull(), // "success", "partial", "failed"
+  jobsFound: int("jobsFound").default(0).notNull(), // Total jobs from API
+  jobsImported: int("jobsImported").default(0).notNull(), // New jobs created
+  jobsUpdated: int("jobsUpdated").default(0).notNull(), // Existing jobs updated
+  jobsSkipped: int("jobsSkipped").default(0).notNull(), // Duplicates skipped
+  errorMessage: text("errorMessage"), // Error details if failed
+  syncStartedAt: timestamp("syncStartedAt").notNull(),
+  syncCompletedAt: timestamp("syncCompletedAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type JobImportLog = typeof jobImportLogs.$inferSelect;
+export type InsertJobImportLog = typeof jobImportLogs.$inferInsert;

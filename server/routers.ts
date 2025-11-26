@@ -3257,6 +3257,87 @@ export const appRouter = router({
         return await db.hasImportedTemplate(input.sharedTemplateId, company.id);
       }),
   }),
+
+  // Job Import Management (Admin only)
+  jobImport: router({
+    // Admin: Get all import sources
+    getSources: adminProcedure.query(async () => {
+      return await db.getJobImportSources();
+    }),
+
+    // Admin: Get single import source
+    getSource: adminProcedure
+      .input(z.object({ id: z.number() }))
+      .query(async ({ input }) => {
+        return await db.getJobImportSource(input.id);
+      }),
+
+    // Admin: Create import source
+    createSource: adminProcedure
+      .input(z.object({
+        name: z.string(),
+        source: z.enum(["indeed", "linkedin", "custom"]),
+        apiKey: z.string().optional(),
+        apiSecret: z.string().optional(),
+        config: z.string().optional(), // JSON string
+        syncFrequency: z.number().default(24),
+      }))
+      .mutation(async ({ input }) => {
+        const id = await db.createJobImportSource(input);
+        return { success: true, id };
+      }),
+
+    // Admin: Update import source
+    updateSource: adminProcedure
+      .input(z.object({
+        id: z.number(),
+        name: z.string().optional(),
+        apiKey: z.string().optional(),
+        apiSecret: z.string().optional(),
+        config: z.string().optional(),
+        syncFrequency: z.number().optional(),
+        isActive: z.number().optional(),
+      }))
+      .mutation(async ({ input }) => {
+        const { id, ...updates } = input;
+        await db.updateJobImportSource(id, updates);
+        return { success: true };
+      }),
+
+    // Admin: Delete import source
+    deleteSource: adminProcedure
+      .input(z.object({ id: z.number() }))
+      .mutation(async ({ input }) => {
+        await db.deleteJobImportSource(input.id);
+        return { success: true };
+      }),
+
+    // Admin: Trigger manual sync
+    syncSource: adminProcedure
+      .input(z.object({ id: z.number() }))
+      .mutation(async ({ input }) => {
+        const { jobImportService } = await import("./services/jobImportService");
+        const result = await jobImportService.syncSource(input.id);
+        return result;
+      }),
+
+    // Admin: Get sync logs
+    getLogs: adminProcedure
+      .input(z.object({
+        sourceId: z.number().optional(),
+        limit: z.number().default(50),
+      }))
+      .query(async ({ input }) => {
+        return await db.getJobImportLogs(input.sourceId, input.limit);
+      }),
+
+    // Admin: Get sync statistics
+    getStats: adminProcedure
+      .input(z.object({ sourceId: z.number().optional() }))
+      .query(async ({ input }) => {
+        return await db.getJobImportStats(input.sourceId);
+      }),
+  }),
 });
 
 export type AppRouter = typeof appRouter;

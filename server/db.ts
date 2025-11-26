@@ -1159,3 +1159,100 @@ export async function getFeaturedTemplates(limit: number = 6) {
     .orderBy(desc(sharedTemplates.averageRating))
     .limit(limit);
 }
+
+
+// ============================================
+// Job Import Sources
+// ============================================
+
+export async function createJobImportSource(data: any) {
+  const db = await getDb();
+  if (!db) return undefined;
+  
+  const { jobImportSources } = await import("../drizzle/schema");
+  const result = await db.insert(jobImportSources).values(data);
+  return Number((result as any)[0].insertId);
+}
+
+export async function getJobImportSources() {
+  const db = await getDb();
+  if (!db) return [];
+  
+  const { jobImportSources } = await import("../drizzle/schema");
+  return db.select().from(jobImportSources).orderBy(desc(jobImportSources.createdAt));
+}
+
+export async function getJobImportSource(id: number) {
+  const db = await getDb();
+  if (!db) return undefined;
+  
+  const { jobImportSources } = await import("../drizzle/schema");
+  const result = await db.select().from(jobImportSources).where(eq(jobImportSources.id, id)).limit(1);
+  return result[0];
+}
+
+export async function updateJobImportSource(id: number, data: any) {
+  const db = await getDb();
+  if (!db) return undefined;
+  
+  const { jobImportSources } = await import("../drizzle/schema");
+  await db.update(jobImportSources).set(data).where(eq(jobImportSources.id, id));
+  return id;
+}
+
+export async function deleteJobImportSource(id: number) {
+  const db = await getDb();
+  if (!db) return undefined;
+  
+  const { jobImportSources } = await import("../drizzle/schema");
+  await db.delete(jobImportSources).where(eq(jobImportSources.id, id));
+  return id;
+}
+
+// ============================================
+// Job Import Logs
+// ============================================
+
+export async function getJobImportLogs(sourceId?: number, limit: number = 50) {
+  const db = await getDb();
+  if (!db) return [];
+  
+  const { jobImportLogs } = await import("../drizzle/schema");
+  
+  let query = db.select().from(jobImportLogs);
+  
+  if (sourceId) {
+    query = query.where(eq(jobImportLogs.sourceId, sourceId)) as any;
+  }
+  
+  return query.orderBy(desc(jobImportLogs.createdAt)).limit(limit);
+}
+
+export async function getJobImportStats(sourceId?: number) {
+  const db = await getDb();
+  if (!db) return {
+    totalSyncs: 0,
+    successfulSyncs: 0,
+    failedSyncs: 0,
+    totalJobsImported: 0,
+    totalJobsUpdated: 0,
+  };
+  
+  const { jobImportLogs } = await import("../drizzle/schema");
+  
+  let query = db.select().from(jobImportLogs);
+  
+  if (sourceId) {
+    query = query.where(eq(jobImportLogs.sourceId, sourceId)) as any;
+  }
+  
+  const logs = await query;
+  
+  return {
+    totalSyncs: logs.length,
+    successfulSyncs: logs.filter(l => l.status === "success").length,
+    failedSyncs: logs.filter(l => l.status === "failed").length,
+    totalJobsImported: logs.reduce((sum, l) => sum + l.jobsImported, 0),
+    totalJobsUpdated: logs.reduce((sum, l) => sum + l.jobsUpdated, 0),
+  };
+}
