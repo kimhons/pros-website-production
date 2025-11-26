@@ -101,7 +101,8 @@ async function generateMetaTagsHTML(shareToken: string): Promise<string | null> 
   const pageUrl = `${baseUrl}/share/${shareToken}`;
   const pageTitle = `Professional Assessment Results - ${jobTitle} | ${appTitle}`;
   const pageDescription = `View professional assessment results: ${Number(result.overallScore).toFixed(1)}/5.0 overall score with ${Number(result.compatibilityScore).toFixed(1)}% role compatibility. Top strengths: ${topStrengths}.`;
-  const ogImageUrl = `${baseUrl}/api/og-image/${shareToken}`;
+  // Use static OG image (canvas not available in serverless environment)
+  const ogImageUrl = `${baseUrl}/logo.png`; // Fallback to logo
 
   return `
 <!DOCTYPE html>

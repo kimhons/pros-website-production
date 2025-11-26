@@ -760,3 +760,13 @@
 - [x] Make banner responsive for mobile devices (flex-col on mobile, flex-row on desktop)
 - [x] Add shadow-lg and border-none for modern appearance
 - [x] CTA banner complete
+
+## Phase 21: Fix Deployment Issue - Remove Canvas Dependency
+- [x] Remove canvas package from dependencies (pnpm remove canvas)
+- [x] Delete ogImageGenerator.ts file
+- [x] Remove canvas-based image generation endpoint from server index
+- [x] Remove generateOGImage import from server
+- [x] Update meta tags to use static logo.png as OG image fallback
+- [x] Restart server successfully
+- [x] Test deployment compatibility (server running without errors)
+- [x] Ready for Vercel deployment via Manus Publish
