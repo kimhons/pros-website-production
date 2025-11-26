@@ -8,7 +8,7 @@ import { useState, useEffect } from "react";
 import { useLocation, useParams } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { toast } from "sonner";
-import { Briefcase } from "lucide-react";
+import { Briefcase, AlertTriangle, CheckCircle, Loader2, Shield } from "lucide-react";
 import { useAuth } from "@/_core/hooks/useAuth";
 
 export default function PostJob() {
@@ -16,6 +16,10 @@ export default function PostJob() {
   const params = useParams();
   const jobId = params.id ? parseInt(params.id) : null;
   const { user, loading: authLoading } = useAuth();
+  
+  const [biasCheck, setBiasCheck] = useState<any>(null);
+  const [isCheckingBias, setIsCheckingBias] = useState(false);
+  const [showBiasPanel, setShowBiasPanel] = useState(false);
   
   const [formData, setFormData] = useState({
     title: "",
@@ -30,6 +34,23 @@ export default function PostJob() {
   });
 
   const { data: company } = trpc.employer.getCompany.useQuery();
+  
+  const biasDetectionMutation = trpc.aiInfrastructure.detectBias.useMutation({
+    onSuccess: (data) => {
+      setBiasCheck(data);
+      setIsCheckingBias(false);
+      setShowBiasPanel(true);
+      if (data.hasBias) {
+        toast.warning(`Potential bias detected (score: ${data.overallScore}/100)`);
+      } else {
+        toast.success("No significant bias detected!");
+      }
+    },
+    onError: (error) => {
+      setIsCheckingBias(false);
+      toast.error("Failed to check for bias: " + error.message);
+    },
+  });
   const { data: existingJob, isLoading: jobLoading } = trpc.employer.getJob.useQuery(
     { jobId: jobId! },
     { enabled: !!jobId }
@@ -88,6 +109,30 @@ export default function PostJob() {
 
   const handleChange = (field: string, value: string) => {
     setFormData(prev => ({ ...prev, [field]: value }));
+    
+    // Auto-check bias when description changes
+    if (field === 'description' && value.length > 100) {
+      // Debounce bias check
+      if (isCheckingBias) return;
+      const timer = setTimeout(() => {
+        checkBias(value);
+      }, 2000);
+      return () => clearTimeout(timer);
+    }
+  };
+  
+  const checkBias = (text?: string) => {
+    const textToCheck = text || formData.description;
+    if (!textToCheck || textToCheck.length < 50) {
+      toast.error("Please enter a job description (at least 50 characters)");
+      return;
+    }
+    
+    setIsCheckingBias(true);
+    biasDetectionMutation.mutate({
+      text: textToCheck,
+      context: "job_description",
+    });
   };
 
   if (authLoading || (jobId && jobLoading)) {
@@ -244,7 +289,28 @@ export default function PostJob() {
               </div>
 
               <div>
-                <Label htmlFor="description">Job Description *</Label>
+                <div className="flex items-center justify-between mb-2">
+                  <Label htmlFor="description">Job Description *</Label>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => checkBias()}
+                    disabled={isCheckingBias || formData.description.length < 50}
+                  >
+                    {isCheckingBias ? (
+                      <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        Checking...
+                      </>
+                    ) : (
+                      <>
+                        <Shield className="mr-2 h-4 w-4" />
+                        Check for Bias
+                      </>
+                    )}
+                  </Button>
+                </div>
                 <Textarea
                   id="description"
                   placeholder="Provide a detailed description of the position, responsibilities, and what makes this opportunity unique..."
@@ -253,6 +319,78 @@ export default function PostJob() {
                   rows={6}
                   required
                 />
+                
+                {/* Bias Detection Results */}
+                {showBiasPanel && biasCheck && (
+                  <div className="mt-4 p-4 border rounded-lg">
+                    <div className="flex items-center justify-between mb-3">
+                      <h3 className="font-semibold flex items-center gap-2">
+                        {biasCheck.hasBias ? (
+                          <>
+                            <AlertTriangle className="h-5 w-5 text-yellow-600" />
+                            Bias Detection Results
+                          </>
+                        ) : (
+                          <>
+                            <CheckCircle className="h-5 w-5 text-green-600" />
+                            No Significant Bias Detected
+                          </>
+                        )}
+                      </h3>
+                      <span className="text-sm font-medium">
+                        Score: {biasCheck.overallScore}/100
+                      </span>
+                    </div>
+                    
+                    {biasCheck.hasBias && biasCheck.biasTypes.length > 0 && (
+                      <div className="space-y-4">
+                        {biasCheck.biasTypes.map((bias: any, index: number) => (
+                          <div key={index} className="border-l-4 border-yellow-500 pl-4">
+                            <div className="flex items-center gap-2 mb-2">
+                              <span className="font-semibold capitalize">{bias.type} Bias</span>
+                              <span className={`text-xs px-2 py-1 rounded ${
+                                bias.severity === 'high' ? 'bg-red-100 text-red-800' :
+                                bias.severity === 'medium' ? 'bg-yellow-100 text-yellow-800' :
+                                'bg-blue-100 text-blue-800'
+                              }`}>
+                                {bias.severity}
+                              </span>
+                            </div>
+                            
+                            <div className="text-sm space-y-2">
+                              <div>
+                                <p className="font-medium text-gray-700">Examples:</p>
+                                <ul className="list-disc list-inside text-gray-600">
+                                  {bias.examples.map((ex: string, i: number) => (
+                                    <li key={i}>{ex}</li>
+                                  ))}
+                                </ul>
+                              </div>
+                              
+                              <div>
+                                <p className="font-medium text-green-700">Suggestions:</p>
+                                <ul className="list-disc list-inside text-gray-600">
+                                  {bias.suggestions.map((sug: string, i: number) => (
+                                    <li key={i}>{sug}</li>
+                                  ))}
+                                </ul>
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                        
+                        <div className="mt-4 p-3 bg-blue-50 rounded-lg">
+                          <p className="text-sm font-semibold text-blue-900 mb-2">General Recommendations:</p>
+                          <ul className="text-sm text-blue-800 space-y-1">
+                            {biasCheck.recommendations.map((rec: string, i: number) => (
+                              <li key={i}>• {rec}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
 
               <div>

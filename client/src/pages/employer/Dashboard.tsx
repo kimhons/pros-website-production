@@ -3,7 +3,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { useLocation } from "wouter";
 import { trpc } from "@/lib/trpc";
-import { Briefcase, Users, FileText, TrendingUp, Plus, Eye, Building2 } from "lucide-react";
+import { Briefcase, Users, FileText, TrendingUp, Plus, Eye, Building2, Sparkles, FileQuestion, UserCheck } from "lucide-react";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { formatDistanceToNow } from "date-fns";
 
@@ -189,6 +189,51 @@ export default function EmployerDashboard() {
               </CardDescription>
             </CardHeader>
           </Card>
+        </div>
+
+        {/* AI-Powered Tools */}
+        <div className="mb-8">
+          <h2 className="text-2xl font-bold mb-4 flex items-center gap-2">
+            <Sparkles className="h-6 w-6 text-blue-600" />
+            AI-Powered Recruitment Tools
+          </h2>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <Card className="hover:shadow-lg transition-shadow cursor-pointer border-blue-200 bg-gradient-to-br from-blue-50 to-white" onClick={() => setLocation("/employer/ai/job-generator")}>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-blue-900">
+                  <FileText className="h-5 w-5 text-blue-600" />
+                  AI Job Description Generator
+                </CardTitle>
+                <CardDescription>
+                  Create compelling, professional job descriptions in seconds using AI
+                </CardDescription>
+              </CardHeader>
+            </Card>
+
+            <Card className="hover:shadow-lg transition-shadow cursor-pointer border-purple-200 bg-gradient-to-br from-purple-50 to-white" onClick={() => setLocation("/employer/ai/interview-questions")}>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-purple-900">
+                  <FileQuestion className="h-5 w-5 text-purple-600" />
+                  Interview Question Generator
+                </CardTitle>
+                <CardDescription>
+                  Generate tailored interview questions for any role with AI assistance
+                </CardDescription>
+              </CardHeader>
+            </Card>
+
+            <Card className="hover:shadow-lg transition-shadow cursor-pointer border-green-200 bg-gradient-to-br from-green-50 to-white">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-green-900">
+                  <UserCheck className="h-5 w-5 text-green-600" />
+                  AI Candidate Screening
+                </CardTitle>
+                <CardDescription>
+                  Intelligent resume analysis and candidate ranking (coming soon)
+                </CardDescription>
+              </CardHeader>
+            </Card>
+          </div>
         </div>
 
         {/* Recent Applications */}
