@@ -14,6 +14,7 @@ import { sendApplicationConfirmationEmail, sendStatusChangeEmail } from "./email
 import { generateCapabilityStatementPDF } from "./capabilityStatement";
 import { TRPCError } from "@trpc/server";
 import { assessmentRouter } from "./api/routers/assessment";
+import * as matchingService from "./matchingService";
 
 // Admin-only procedure
 const adminProcedure = protectedProcedure.use(({ ctx, next }) => {
@@ -1418,6 +1419,45 @@ export const appRouter = router({
 
   // Assessment system
   assessment: assessmentRouter,
+
+  // AI-Powered Job Matching
+  matching: router({
+    // Admin: Get matched candidates for a job
+    getMatchedCandidates: adminProcedure
+      .input(z.object({
+        jobId: z.number(),
+        limit: z.number().optional().default(10),
+      }))
+      .query(async ({ input }) => {
+        const matches = await matchingService.getMatchedCandidatesForJob(input.jobId, input.limit);
+        return matches;
+      }),
+
+    // Admin: Calculate matches for a specific job
+    calculateMatchesForJob: adminProcedure
+      .input(z.object({ jobId: z.number() }))
+      .mutation(async ({ input }) => {
+        const matchCount = await matchingService.calculateMatchesForJob(input.jobId);
+        return { success: true, matchCount };
+      }),
+
+    // Protected: Get recommended jobs for current user
+    getRecommendedJobs: protectedProcedure
+      .input(z.object({
+        limit: z.number().optional().default(10),
+      }))
+      .query(async ({ ctx, input }) => {
+        const matches = await matchingService.getRecommendedJobsForCandidate(ctx.user.id, input.limit);
+        return matches;
+      }),
+
+    // Protected: Calculate matches for current user
+    calculateMyMatches: protectedProcedure
+      .mutation(async ({ ctx }) => {
+        const matchCount = await matchingService.calculateMatchesForCandidate(ctx.user.id);
+        return { success: true, matchCount };
+      }),
+  }),
 });
 
 export type AppRouter = typeof appRouter;

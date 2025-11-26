@@ -475,3 +475,22 @@ export const education = mysqlTable("education", {
 
 export type Education = typeof education.$inferSelect;
 export type InsertEducation = typeof education.$inferInsert;
+
+/**
+ * Job Matches - AI-powered candidate-to-job matching scores and insights
+ */
+export const jobMatches = mysqlTable("jobMatches", {
+  id: int("id").autoincrement().primaryKey(),
+  jobId: int("jobId").notNull(), // Foreign key to jobs table
+  userId: int("userId").notNull(), // Foreign key to users table
+  matchScore: decimal("matchScore", { precision: 5, scale: 2 }).notNull(), // 0-100 score
+  skillsScore: decimal("skillsScore", { precision: 5, scale: 2 }), // Skills match component
+  experienceScore: decimal("experienceScore", { precision: 5, scale: 2 }), // Experience match component
+  educationScore: decimal("educationScore", { precision: 5, scale: 2 }), // Education match component
+  matchReasons: text("matchReasons"), // JSON array of match insights
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type JobMatch = typeof jobMatches.$inferSelect;
+export type InsertJobMatch = typeof jobMatches.$inferInsert;

@@ -47,6 +47,8 @@ import PublicAssessmentResults from "./pages/PublicAssessmentResults";
 import Leaderboard from "./pages/Leaderboard";
 import CandidateProfile from "./pages/CandidateProfile";
 import MyApplications from "./pages/MyApplications";
+import RecommendedJobs from "./pages/RecommendedJobs";
+import AdminMatchedCandidates from "./pages/admin/MatchedCandidates";
 
 function Router() {
   // make sure to consider if you need authentication for certain routes
@@ -66,6 +68,7 @@ function Router() {
       <Route path={"/careers"} component={Careers} />
       <Route path={"/careers/:id"} component={JobDetail} />
       <Route path={"/profile"} component={Profile} />
+      <Route path={"/recommended-jobs"} component={RecommendedJobs} />
       <Route path={"/employer/dashboard"} component={EmployerDashboard} />
       <Route path={"/employer/register"} component={EmployerRegister} />
       <Route path={"/employer/profile"} component={EmployerProfile} />
@@ -74,6 +77,7 @@ function Router() {
       <Route path={"/employer/jobs/edit/:id"} component={EmployerPostJob} />
       <Route path={"/admin"} component={AdminDashboard} />
       <Route path={"/admin/jobs"} component={AdminJobs} />
+      <Route path={"/admin/jobs/:jobId/matches"} component={AdminMatchedCandidates} />
       <Route path={"/admin/applications"} component={AdminApplications} />
       <Route path={"/admin/contacts"} component={AdminContacts} />
       <Route path={"/admin/subscribers"} component={AdminSubscribers} />

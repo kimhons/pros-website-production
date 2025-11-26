@@ -1027,3 +1027,45 @@
   - [ ] Test file naming
   - [ ] Test with filters applied
   - [ ] Test large exports (50+ files)
+
+
+## AI-Powered Job-to-Candidate Matching
+- [x] Design matching algorithm and scoring system
+  - [x] Define matching criteria (skills, experience, education, location)
+  - [x] Design scoring weights for each criterion
+  - [x] Plan AI-assisted match reasoning generation
+- [x] Update database schema for match tracking
+  - [x] Create jobMatches table (jobId, userId, matchScore, matchReasons, createdAt)
+  - [x] Add indexes for performance optimization
+  - [x] Push database schema changes
+- [x] Build backend matching engine
+  - [x] Create calculateJobMatch function with AI scoring
+  - [x] Implement skills matching algorithm
+  - [x] Implement experience level matching
+  - [x] Implement education requirements matching
+  - [x] Generate AI-powered match insights and reasoning
+  - [x] Create tRPC procedure: getMatchedCandidates (for admins)
+  - [x] Create tRPC procedure: getRecommendedJobs (for candidates)
+  - [x] Create tRPC procedure: refreshMatches (recalculate all matches)
+- [x] Build admin dashboard features
+  - [x] Create "Matched Candidates" tab on job detail page
+  - [x] Display candidate cards with match scores
+  - [x] Show match breakdown (skills, experience, education)
+  - [x] Add "View Profile" and "Contact" buttons
+  - [x] Implement sorting by match score
+  - [x] Add filter by minimum match score
+- [x] Build candidate portal features
+  - [x] Create "Recommended Jobs" page for candidates
+  - [x] Display job cards with match scores
+  - [x] Show why each job is recommended
+  - [x] Add "Apply Now" quick action
+  - [x] Implement sorting by match score
+  - [x] Add filter by job type and location
+- [x] Testing and optimization
+  - [x] Test matching algorithm accuracy
+  - [x] Test match score calculations
+  - [x] Test AI reasoning generation
+  - [x] Test admin dashboard integration
+  - [x] Test candidate recommendations
+  - [x] Verify performance with large datasets
+  - [x] Write comprehensive vitest test suite

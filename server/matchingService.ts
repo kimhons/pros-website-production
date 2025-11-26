@@ -1,0 +1,305 @@
+import { invokeLLM } from "./_core/llm";
+import { getDb } from "./db";
+import { users, jobs, workHistory, skills, education, jobMatches } from "../drizzle/schema";
+import { eq, and } from "drizzle-orm";
+
+/**
+ * AI-Powered Job-to-Candidate Matching Service
+ * Analyzes parsed resume data to calculate match scores and generate insights
+ */
+
+interface MatchResult {
+  userId: number;
+  jobId: number;
+  matchScore: number;
+  skillsScore: number;
+  experienceScore: number;
+  educationScore: number;
+  matchReasons: string[];
+}
+
+/**
+ * Calculate match score between a candidate and a job
+ */
+export async function calculateJobMatch(userId: number, jobId: number): Promise<MatchResult | null> {
+  const db = await getDb();
+  if (!db) throw new Error('Database not available');
+
+  // Fetch user data
+  const user = await db.select().from(users).where(eq(users.id, userId)).limit(1);
+  if (user.length === 0) return null;
+
+  // Fetch job data
+  const job = await db.select().from(jobs).where(eq(jobs.id, jobId)).limit(1);
+  if (job.length === 0) return null;
+
+  // Fetch user's work history
+  const userWorkHistory = await db.select().from(workHistory).where(eq(workHistory.userId, userId));
+
+  // Fetch user's skills
+  const userSkills = await db.select().from(skills).where(eq(skills.userId, userId));
+
+  // Fetch user's education
+  const userEducation = await db.select().from(education).where(eq(education.userId, userId));
+
+  const userData = user[0];
+  const jobData = job[0];
+
+  // Use AI to analyze the match
+  try {
+    const response = await invokeLLM({
+      messages: [
+        {
+          role: "system",
+          content: "You are an expert HR recruiter specializing in radiation oncology staffing. Analyze candidate profiles against job requirements and provide detailed match scoring."
+        },
+        {
+          role: "user",
+          content: `Analyze this candidate's fit for the job position:
+
+JOB DETAILS:
+- Title: ${jobData.title}
+- Department: ${jobData.department}
+- Location: ${jobData.location}
+- Employment Type: ${jobData.employmentType}
+- Clearance Required: ${jobData.clearanceRequired}
+- Requirements: ${jobData.requirements}
+- Description: ${jobData.description}
+
+CANDIDATE PROFILE:
+- Name: ${userData.name}
+- Current Title: ${userData.jobTitle || 'Not specified'}
+- Organization: ${userData.organization || 'Not specified'}
+- Years of Experience: ${userData.yearsExperience || 0}
+- Credentials: ${userData.credentials || 'None listed'}
+- Specialty: ${userData.specialty || 'Not specified'}
+- Bio: ${userData.bio || 'No bio provided'}
+
+WORK HISTORY:
+${userWorkHistory.length > 0 ? userWorkHistory.map(w => `- ${w.title} at ${w.company} (${w.startDate} - ${w.endDate || 'Present'}): ${w.description || 'No description'}`).join('\n') : 'No work history available'}
+
+SKILLS:
+${userSkills.length > 0 ? userSkills.map(s => `- ${s.skillName} (${s.category || 'General'}) - ${s.proficiencyLevel || 'Not specified'}`).join('\n') : 'No skills listed'}
+
+EDUCATION:
+${userEducation.length > 0 ? userEducation.map(e => `- ${e.degree} in ${e.field || 'N/A'} from ${e.institution} (${e.graduationYear || 'N/A'})`).join('\n') : 'No education history available'}
+
+Provide a comprehensive match analysis with scores (0-100) for:
+1. Skills Match: How well do their skills align with job requirements?
+2. Experience Match: Does their experience level and background fit?
+3. Education Match: Do they meet educational requirements?
+
+Also provide 3-5 specific reasons why this candidate is a good (or poor) match.`
+        }
+      ],
+      response_format: {
+        type: "json_schema",
+        json_schema: {
+          name: "match_analysis",
+          strict: true,
+          schema: {
+            type: "object",
+            properties: {
+              skillsScore: {
+                type: "number",
+                description: "Skills match score 0-100"
+              },
+              experienceScore: {
+                type: "number",
+                description: "Experience match score 0-100"
+              },
+              educationScore: {
+                type: "number",
+                description: "Education match score 0-100"
+              },
+              matchReasons: {
+                type: "array",
+                description: "3-5 specific reasons for the match score",
+                items: {
+                  type: "string"
+                }
+              }
+            },
+            required: ["skillsScore", "experienceScore", "educationScore", "matchReasons"],
+            additionalProperties: false
+          }
+        }
+      }
+    });
+
+    const content = response.choices[0].message.content;
+    if (typeof content !== 'string') {
+      throw new Error('Invalid response format from LLM');
+    }
+
+    const analysis = JSON.parse(content);
+
+    // Calculate weighted overall match score
+    // Skills: 40%, Experience: 35%, Education: 25%
+    const overallScore = (
+      analysis.skillsScore * 0.40 +
+      analysis.experienceScore * 0.35 +
+      analysis.educationScore * 0.25
+    );
+
+    return {
+      userId,
+      jobId,
+      matchScore: Math.round(overallScore * 100) / 100,
+      skillsScore: Math.round(analysis.skillsScore * 100) / 100,
+      experienceScore: Math.round(analysis.experienceScore * 100) / 100,
+      educationScore: Math.round(analysis.educationScore * 100) / 100,
+      matchReasons: analysis.matchReasons
+    };
+
+  } catch (error) {
+    console.error('Error calculating job match:', error);
+    return null;
+  }
+}
+
+/**
+ * Calculate and store matches for a specific job against all candidates
+ */
+export async function calculateMatchesForJob(jobId: number): Promise<number> {
+  const db = await getDb();
+  if (!db) throw new Error('Database not available');
+
+  // Get all users with resumes (candidates)
+  const candidates = await db
+    .select()
+    .from(users)
+    .where(eq(users.role, 'user'));
+
+  let matchCount = 0;
+
+  for (const candidate of candidates) {
+    // Skip if no resume uploaded
+    if (!candidate.resumeUrl) continue;
+
+    const matchResult = await calculateJobMatch(candidate.id, jobId);
+    
+    if (matchResult) {
+      // Delete existing match if any
+      await db.delete(jobMatches).where(
+        and(
+          eq(jobMatches.userId, candidate.id),
+          eq(jobMatches.jobId, jobId)
+        )
+      );
+
+      // Insert new match
+      await db.insert(jobMatches).values({
+        userId: matchResult.userId,
+        jobId: matchResult.jobId,
+        matchScore: matchResult.matchScore.toString(),
+        skillsScore: matchResult.skillsScore.toString(),
+        experienceScore: matchResult.experienceScore.toString(),
+        educationScore: matchResult.educationScore.toString(),
+        matchReasons: JSON.stringify(matchResult.matchReasons)
+      });
+
+      matchCount++;
+    }
+  }
+
+  return matchCount;
+}
+
+/**
+ * Calculate and store matches for a specific candidate against all active jobs
+ */
+export async function calculateMatchesForCandidate(userId: number): Promise<number> {
+  const db = await getDb();
+  if (!db) throw new Error('Database not available');
+
+  // Get all active jobs
+  const activeJobs = await db
+    .select()
+    .from(jobs)
+    .where(eq(jobs.isActive, 1));
+
+  let matchCount = 0;
+
+  for (const job of activeJobs) {
+    const matchResult = await calculateJobMatch(userId, job.id);
+    
+    if (matchResult) {
+      // Delete existing match if any
+      await db.delete(jobMatches).where(
+        and(
+          eq(jobMatches.userId, userId),
+          eq(jobMatches.jobId, job.id)
+        )
+      );
+
+      // Insert new match
+      await db.insert(jobMatches).values({
+        userId: matchResult.userId,
+        jobId: matchResult.jobId,
+        matchScore: matchResult.matchScore.toString(),
+        skillsScore: matchResult.skillsScore.toString(),
+        experienceScore: matchResult.experienceScore.toString(),
+        educationScore: matchResult.educationScore.toString(),
+        matchReasons: JSON.stringify(matchResult.matchReasons)
+      });
+
+      matchCount++;
+    }
+  }
+
+  return matchCount;
+}
+
+/**
+ * Get top matched candidates for a job
+ */
+export async function getMatchedCandidatesForJob(jobId: number, limit: number = 10) {
+  const db = await getDb();
+  if (!db) throw new Error('Database not available');
+
+  const matches = await db
+    .select({
+      match: jobMatches,
+      user: users
+    })
+    .from(jobMatches)
+    .innerJoin(users, eq(jobMatches.userId, users.id))
+    .where(eq(jobMatches.jobId, jobId))
+    .orderBy(jobMatches.matchScore)
+    .limit(limit);
+
+  return matches.map(m => ({
+    ...m.match,
+    matchReasons: m.match.matchReasons ? JSON.parse(m.match.matchReasons) : [],
+    candidate: m.user
+  }));
+}
+
+/**
+ * Get recommended jobs for a candidate
+ */
+export async function getRecommendedJobsForCandidate(userId: number, limit: number = 10) {
+  const db = await getDb();
+  if (!db) throw new Error('Database not available');
+
+  const matches = await db
+    .select({
+      match: jobMatches,
+      job: jobs
+    })
+    .from(jobMatches)
+    .innerJoin(jobs, eq(jobMatches.jobId, jobs.id))
+    .where(and(
+      eq(jobMatches.userId, userId),
+      eq(jobs.isActive, 1)
+    ))
+    .orderBy(jobMatches.matchScore)
+    .limit(limit);
+
+  return matches.map(m => ({
+    ...m.match,
+    matchReasons: m.match.matchReasons ? JSON.parse(m.match.matchReasons) : [],
+    job: m.job
+  }));
+}
