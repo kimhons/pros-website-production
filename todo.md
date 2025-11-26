@@ -471,3 +471,13 @@
 - [x] Add bulk invitation selection and send
 - [x] Add "Send Invitations" button to assessments page
 - [x] Fix applications table structure (no userId, use contact info directly)
+
+## Phase 7: Resend Email Integration
+- [x] Install resend npm package (v6.5.2)
+- [x] Request RESEND_API_KEY secret from user
+- [x] Create email service helper in server/_core/email.ts
+- [x] Design professional HTML email template for assessment invitations
+- [x] Update sendInvitation procedure to use Resend instead of notifyOwner
+- [x] Add error handling for email delivery failures
+- [x] Fetch actual job title for email personalization
+- [x] Write vitest tests for email service (3 tests passing)

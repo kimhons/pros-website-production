@@ -523,6 +523,15 @@ export const assessmentRouter = router({
         throw new Error("Candidate email not found");
       }
 
+      // Get job title
+      const job = await db
+        .select()
+        .from(jobs)
+        .where(eq(jobs.id, application[0].jobId))
+        .limit(1);
+      
+      const jobTitle = job[0]?.title || 'the position';
+
       // Create assessment record with invitation timestamp
       // Note: userId is set to 0 for now since applications don't have userId
       // When candidate starts assessment, they'll need to log in and userId will be updated
@@ -536,19 +545,57 @@ export const assessmentRouter = router({
 
       const assessmentId = Number(result[0].insertId);
 
-      // In a real system, you would send an email here
-      // For now, we'll use the notification system to notify the owner
-      const { notifyOwner } = await import("../../_core/notification");
-      await notifyOwner({
-        title: "Assessment Invitation Sent",
-        content: `Invitation sent to ${candidateName} (${candidateEmail}) for Application #${input.applicationId}. Assessment ID: ${assessmentId}`
-      });
+      // Generate assessment link
+      const assessmentLink = `${process.env.VITE_FRONTEND_FORGE_API_URL || 'http://localhost:3000'}/assessment/${assessmentId}`;
 
-      return {
-        success: true,
-        assessmentId,
-        message: `Invitation sent to ${candidateEmail}`
-      };
+      // Send email via Resend
+      const { sendEmail, generateAssessmentInvitationEmail } = await import("../../_core/email");
+      
+      try {
+        const emailHtml = generateAssessmentInvitationEmail({
+          candidateName,
+          jobTitle,
+          assessmentLink,
+          customBody: input.emailTemplate.body
+        });
+
+        await sendEmail({
+          to: candidateEmail,
+          subject: input.emailTemplate.subject
+            .replace(/\{\{candidateName\}\}/g, candidateName)
+            .replace(/\{\{jobTitle\}\}/g, jobTitle),
+          html: emailHtml
+        });
+
+        // Also notify owner for tracking
+        const { notifyOwner } = await import("../../_core/notification");
+        await notifyOwner({
+          title: "Assessment Invitation Sent",
+          content: `Email sent to ${candidateName} (${candidateEmail}) for Application #${input.applicationId}. Assessment ID: ${assessmentId}`
+        });
+
+        return {
+          success: true,
+          assessmentId,
+          message: `Invitation email sent to ${candidateEmail}`
+        };
+      } catch (emailError: any) {
+        // If email fails, still return success but with warning
+        console.error('[Assessment] Email delivery failed:', emailError);
+        
+        // Notify owner about the failure
+        const { notifyOwner } = await import("../../_core/notification");
+        await notifyOwner({
+          title: "Assessment Invitation Email Failed",
+          content: `Failed to send email to ${candidateName} (${candidateEmail}) for Application #${input.applicationId}. Error: ${emailError.message}`
+        });
+
+        return {
+          success: false,
+          assessmentId,
+          message: `Failed to send email: ${emailError.message}`
+        };
+      }
     }),
 
   /**
