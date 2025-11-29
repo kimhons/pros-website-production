@@ -3398,6 +3398,24 @@ export const appRouter = router({
       return { success: true };
     }),
 
+    // Admin: Get weekly report scheduler status
+    getWeeklyReportStatus: adminProcedure.query(async () => {
+      const { weeklyReportScheduler } = await import("./services/weeklyReportScheduler");
+      return weeklyReportScheduler.getStatus();
+    }),
+
+    // Admin: Trigger weekly report manually
+    triggerWeeklyReport: adminProcedure.mutation(async () => {
+      const { weeklyReportScheduler } = await import("./services/weeklyReportScheduler");
+      return await weeklyReportScheduler.triggerNow();
+    }),
+
+    // Admin: Preview weekly report data
+    previewWeeklyReport: adminProcedure.query(async () => {
+      const { weeklyImportReportService } = await import("./services/weeklyImportReport");
+      return await weeklyImportReportService.generateReportData();
+    }),
+
     // Admin: Get all mapping rules
     getMappingRules: adminProcedure.query(async () => {
       return await db.getJobMappingRules();

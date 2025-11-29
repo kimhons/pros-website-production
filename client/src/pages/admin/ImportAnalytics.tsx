@@ -5,6 +5,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TrendingUp, TrendingDown, Activity, Target, Zap, Award } from "lucide-react";
+import { WeeklyReportSettings } from "@/components/WeeklyReportSettings";
 import {
   LineChart,
   Line,
@@ -73,6 +74,9 @@ export default function ImportAnalytics() {
 
   return (
     <div className="container mx-auto py-8 space-y-8">
+      {/* Weekly Report Settings */}
+      <WeeklyReportSettings />
+
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-3xl font-bold">Import Analytics</h1>

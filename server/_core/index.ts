@@ -72,6 +72,11 @@ async function startServer() {
     const { jobImportScheduler } = await import('../services/jobImportScheduler');
     jobImportScheduler.start();
     console.log('[Server] Job import scheduler started');
+
+    // Start weekly report scheduler
+    const { weeklyReportScheduler } = await import('../services/weeklyReportScheduler');
+    weeklyReportScheduler.start();
+    console.log('[Server] Weekly report scheduler started');
   });
 }
 

@@ -1741,3 +1741,13 @@
   - [x] Display mapping rule usage statistics
   - [x] Add date range filters
   - [x] Add navigation link to admin sidebar
+
+
+## Weekly Import Performance Reports
+- [x] Create weekly report email template with metrics summary
+- [x] Build report generation service that aggregates data across all sources
+- [x] Include key metrics: total imports, success rates, top performers, issues
+- [x] Add trend analysis comparing to previous week
+- [x] Implement scheduled job to send reports every Monday morning
+- [x] Add admin controls to configure report recipients and schedule
+- [x] Create test endpoint to preview report before scheduling
