@@ -1751,3 +1751,16 @@
 - [x] Implement scheduled job to send reports every Monday morning
 - [x] Add admin controls to configure report recipients and schedule
 - [x] Create test endpoint to preview report before scheduling
+
+
+## Vercel Production Deployment
+- [ ] Verify vercel.json configuration
+- [ ] Update package.json build scripts for production
+- [ ] Create production environment variables guide
+- [ ] Set up production database (TiDB/PlanetScale)
+- [ ] Push code to GitHub repository
+- [ ] Import project to Vercel
+- [ ] Configure environment variables in Vercel
+- [ ] Deploy and verify production site
+- [ ] Set up custom domain
+- [ ] Configure Resend for production emails
