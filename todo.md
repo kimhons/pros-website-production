@@ -1682,3 +1682,62 @@
   - [x] Healthcare Leadership template
   - [x] Add template selection in source creation
   - [x] One-click template application
+
+## Job Import Advanced Features
+- [ ] Email Notifications for Import Failures
+  - [ ] Create email template for import failure alerts
+  - [ ] Add sendImportFailureEmail function to email service
+  - [ ] Integrate email notifications into jobImportService error handling
+  - [ ] Include error details, source info, and quick link to import management
+  - [ ] Add notification preferences for admins
+  - [ ] Test email delivery on sync failures
+- [ ] Import Preview Mode
+  - [ ] Add preview mode parameter to sync functions
+  - [ ] Create previewSync tRPC procedure
+  - [ ] Build preview UI component with side-by-side comparison
+  - [ ] Show raw job data vs transformed data
+  - [ ] Display applied mapping rules for each field
+  - [ ] Add "Apply Changes" and "Discard" buttons
+  - [ ] Integrate preview mode into source creation/editing flow
+- [ ] Import Analytics Dashboard
+  - [ ] Create importAnalytics database table for metrics
+  - [ ] Track jobs imported per source with timestamps
+  - [ ] Calculate duplicate detection rate
+  - [ ] Measure mapping rule effectiveness
+  - [ ] Track sync success/failure rates
+  - [ ] Build analytics tRPC procedures
+  - [ ] Create analytics dashboard page at /admin/import-analytics
+  - [ ] Add charts for import trends over time
+  - [ ] Show top performing sources
+  - [ ] Display mapping rule usage statistics
+  - [ ] Add date range filters
+  - [ ] Add navigation link to admin sidebar
+
+## Job Import Advanced Features - COMPLETED
+- [x] Email Notifications for Import Failures
+  - [x] Create email template for import failure alerts
+  - [x] Add sendImportFailureEmail function to email service
+  - [x] Integrate email notifications into jobImportService error handling
+  - [x] Include error details, source info, and quick link to import management
+  - [x] Send notifications to all admin users
+- [x] Import Preview Mode
+  - [x] Add preview mode parameter to sync functions
+  - [x] Create previewSync tRPC procedure
+  - [x] Build preview UI component with side-by-side comparison
+  - [x] Show raw job data vs transformed data
+  - [x] Display applied mapping rules for each field
+  - [x] Add "Apply Changes" and "Discard" buttons
+  - [x] Integrate preview mode into source management page
+- [x] Import Analytics Dashboard
+  - [x] Create importAnalytics database table for metrics
+  - [x] Track jobs imported per source with timestamps
+  - [x] Calculate duplicate detection rate
+  - [x] Measure mapping rule effectiveness
+  - [x] Track sync success/failure rates
+  - [x] Build analytics tRPC procedures
+  - [x] Create analytics dashboard page at /admin/import-analytics
+  - [x] Add charts for import trends over time
+  - [x] Show top performing sources
+  - [x] Display mapping rule usage statistics
+  - [x] Add date range filters
+  - [x] Add navigation link to admin sidebar

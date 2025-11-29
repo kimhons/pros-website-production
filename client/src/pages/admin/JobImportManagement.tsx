@@ -9,12 +9,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
-import { Plus, RefreshCw, Trash2, Edit, Play, Pause, Clock, CheckCircle, XCircle, TrendingUp } from "lucide-react";
+import { Plus, RefreshCw, Trash2, Edit, Play, Pause, Clock, CheckCircle, XCircle, TrendingUp, Eye } from "lucide-react";
+import { ImportPreviewModal } from "@/components/ImportPreviewModal";
 
 export default function JobImportManagement() {
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [logsDialogOpen, setLogsDialogOpen] = useState(false);
+  const [previewDialogOpen, setPreviewDialogOpen] = useState(false);
   const [selectedSource, setSelectedSource] = useState<any>(null);
 
   const [formData, setFormData] = useState({
@@ -212,6 +214,17 @@ export default function JobImportManagement() {
                           Activate
                         </>
                       )}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setSelectedSource(source);
+                        setPreviewDialogOpen(true);
+                      }}
+                    >
+                      <Eye className="h-4 w-4 mr-2" />
+                      Preview
                     </Button>
                     <Button
                       variant="outline"
@@ -514,6 +527,17 @@ export default function JobImportManagement() {
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Preview Modal */}
+      {selectedSource && (
+        <ImportPreviewModal
+          open={previewDialogOpen}
+          onOpenChange={setPreviewDialogOpen}
+          sourceId={selectedSource.id}
+          sourceName={selectedSource.name}
+          onApply={() => handleSync(selectedSource.id)}
+        />
+      )}
     </div>
   );
 }

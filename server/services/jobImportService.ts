@@ -1,7 +1,8 @@
 import { getDb } from "../db";
-import { jobImportSources, jobImportLogs, jobs } from "../../drizzle/schema";
+import { jobImportSources, jobImportLogs, jobs, users } from "../../drizzle/schema";
 import { eq } from "drizzle-orm";
 import { fieldMappingEngine } from "./fieldMappingEngine";
+import { sendEmail, generateImportFailureEmail } from "../_core/email";
 
 /**
  * Generic job data structure from external sources
@@ -243,7 +244,7 @@ export class JobImportService {
     this.adapters.set(adapter.name, adapter);
   }
 
-  async syncSource(sourceId: number): Promise<{
+  async syncJobs(sourceId: number, previewMode: boolean = false): Promise<{
     success: boolean;
     jobsFound: number;
     jobsImported: number;
@@ -312,40 +313,50 @@ export class JobImportService {
           // Apply field mapping rules
           const mappedJob = await fieldMappingEngine.applyMappings(externalJob);
 
-          if (existing.length > 0) {
-            // Update existing job
-            await db
-              .update(jobs)
-              .set({
+          // Skip database operations in preview mode
+          if (!previewMode) {
+            if (existing.length > 0) {
+              // Update existing job
+              await db
+                .update(jobs)
+                .set({
+                  title: mappedJob.title,
+                  description: mappedJob.description,
+                  requirements: mappedJob.requirements,
+                  benefits: mappedJob.benefits,
+                  salaryRange: mappedJob.salaryRange,
+                  updatedAt: new Date(),
+                })
+                .where(eq(jobs.id, existing[0].id));
+              jobsUpdated++;
+            } else {
+              // Create new job
+              await db.insert(jobs).values({
+                employerId: null, // Imported jobs have no employer
                 title: mappedJob.title,
+                department: mappedJob.department,
+                location: mappedJob.location,
+                employmentType: mappedJob.employmentType,
+                clearanceRequired: mappedJob.clearanceRequired || "none",
                 description: mappedJob.description,
                 requirements: mappedJob.requirements,
                 benefits: mappedJob.benefits,
                 salaryRange: mappedJob.salaryRange,
-                updatedAt: new Date(),
-              })
-              .where(eq(jobs.id, existing[0].id));
-            jobsUpdated++;
+                externalJobId: externalJob.externalId,
+                importSourceId: sourceId,
+                postedDate: externalJob.postedDate || new Date(),
+                closingDate: externalJob.closingDate,
+                isActive: 1,
+              });
+              jobsImported++;
+            }
           } else {
-            // Create new job
-            await db.insert(jobs).values({
-              employerId: null, // Imported jobs have no employer
-              title: mappedJob.title,
-              department: mappedJob.department,
-              location: mappedJob.location,
-              employmentType: mappedJob.employmentType,
-              clearanceRequired: mappedJob.clearanceRequired || "none",
-              description: mappedJob.description,
-              requirements: mappedJob.requirements,
-              benefits: mappedJob.benefits,
-              salaryRange: mappedJob.salaryRange,
-              externalJobId: externalJob.externalId,
-              importSourceId: sourceId,
-              postedDate: externalJob.postedDate || new Date(),
-              closingDate: externalJob.closingDate,
-              isActive: 1,
-            });
-            jobsImported++;
+            // In preview mode, just count what would happen
+            if (existing.length > 0) {
+              jobsUpdated++;
+            } else {
+              jobsImported++;
+            }
           }
         } catch (error) {
           console.error(`[JobImportService] Error processing job ${externalJob.externalId}:`, error);
@@ -395,6 +406,47 @@ export class JobImportService {
         syncCompletedAt: new Date(),
       });
 
+      // Send email notification to admins about the failure
+      try {
+        const sources = await db.select().from(jobImportSources).where(eq(jobImportSources.id, sourceId)).limit(1);
+        const source = sources[0];
+        
+        if (source) {
+          // Get all admin users
+          const admins = await db.select().from(users).where(eq(users.role, "admin"));
+          
+          const managementLink = `http://localhost:3000/employer/job-imports`; // TODO: Use production URL in production
+          
+          const emailHtml = generateImportFailureEmail({
+            sourceName: source.name,
+            sourceType: source.source,
+            errorMessage: errorMessage || "Unknown error",
+            errorDetails: error.stack,
+            jobsImported,
+            jobsFailed: jobsSkipped,
+            managementLink,
+          });
+
+          // Send email to all admins
+          for (const admin of admins) {
+            if (admin.email) {
+              await sendEmail({
+                to: admin.email,
+                subject: `⚠️ Job Import Failure: ${source.name}`,
+                html: emailHtml,
+              }).catch(err => {
+                console.error(`[JobImportService] Failed to send email to ${admin.email}:`, err);
+              });
+            }
+          }
+          
+          console.log(`[JobImportService] Sent failure notification emails to ${admins.length} admin(s)`);
+        }
+      } catch (emailError) {
+        console.error("[JobImportService] Failed to send email notification:", emailError);
+        // Don't throw - email failure shouldn't prevent error reporting
+      }
+
       return {
         success: false,
         jobsFound,
@@ -404,6 +456,20 @@ export class JobImportService {
         error: errorMessage,
       };
     }
+  }
+
+  /**
+   * Alias for syncJobs for backward compatibility
+   */
+  async syncSource(sourceId: number): Promise<{
+    success: boolean;
+    jobsFound: number;
+    jobsImported: number;
+    jobsUpdated: number;
+    jobsSkipped: number;
+    error?: string;
+  }> {
+    return this.syncJobs(sourceId, false);
   }
 
   async syncAllActiveSources(): Promise<void> {

@@ -777,6 +777,28 @@ export type JobMappingRule = typeof jobMappingRules.$inferSelect;
 export type InsertJobMappingRule = typeof jobMappingRules.$inferInsert;
 
 /**
+ * Import Analytics - Aggregated metrics for import performance tracking
+ */
+export const importAnalytics = mysqlTable("importAnalytics", {
+  id: int("id").autoincrement().primaryKey(),
+  sourceId: int("sourceId").notNull(), // Foreign key to jobImportSources
+  date: timestamp("date").notNull(), // Date of the metric (daily aggregation)
+  jobsImported: int("jobsImported").default(0).notNull(),
+  jobsUpdated: int("jobsUpdated").default(0).notNull(),
+  jobsSkipped: int("jobsSkipped").default(0).notNull(),
+  duplicatesDetected: int("duplicatesDetected").default(0).notNull(),
+  syncSuccessCount: int("syncSuccessCount").default(0).notNull(),
+  syncFailureCount: int("syncFailureCount").default(0).notNull(),
+  rulesAppliedCount: int("rulesAppliedCount").default(0).notNull(), // Total mapping rules applied
+  avgSyncDurationMs: int("avgSyncDurationMs").default(0).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type ImportAnalytics = typeof importAnalytics.$inferSelect;
+export type InsertImportAnalytics = typeof importAnalytics.$inferInsert;
+
+/**
  * Job Import Templates - Pre-configured settings for popular job boards
  */
 export const jobImportTemplates = mysqlTable("jobImportTemplates", {

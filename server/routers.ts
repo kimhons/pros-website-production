@@ -3321,6 +3321,18 @@ export const appRouter = router({
         return result;
       }),
 
+    // Admin: Preview import (test without committing)
+    previewImport: adminProcedure
+      .input(z.object({ 
+        id: z.number(),
+        limit: z.number().default(10),
+      }))
+      .query(async ({ input }) => {
+        const { previewImport } = await import("./services/jobImportPreview");
+        const result = await previewImport(input.id, input.limit);
+        return result;
+      }),
+
     // Admin: Get sync logs
     getLogs: adminProcedure
       .input(z.object({
@@ -3343,6 +3355,41 @@ export const appRouter = router({
       const { jobImportScheduler } = await import("./services/jobImportScheduler");
       return jobImportScheduler.getStatus();
     }),
+
+    // Admin: Get import analytics for a source
+    getAnalytics: adminProcedure
+      .input(z.object({
+        sourceId: z.number(),
+        startDate: z.date(),
+        endDate: z.date(),
+      }))
+      .query(async ({ input }) => {
+        const { importAnalyticsService } = await import("./services/importAnalyticsService");
+        return await importAnalyticsService.getSourceAnalytics(input);
+      }),
+
+    // Admin: Get top performing sources
+    getTopSources: adminProcedure
+      .input(z.object({
+        startDate: z.date(),
+        endDate: z.date(),
+        limit: z.number().default(10),
+      }))
+      .query(async ({ input }) => {
+        const { importAnalyticsService } = await import("./services/importAnalyticsService");
+        return await importAnalyticsService.getTopSources(input);
+      }),
+
+    // Admin: Get mapping rule effectiveness
+    getRuleEffectiveness: adminProcedure
+      .input(z.object({
+        startDate: z.date(),
+        endDate: z.date(),
+      }))
+      .query(async ({ input }) => {
+        const { importAnalyticsService } = await import("./services/importAnalyticsService");
+        return await importAnalyticsService.getRuleEffectiveness(input);
+      }),
 
     // Admin: Trigger scheduler check manually
     triggerSchedulerCheck: adminProcedure.mutation(async () => {

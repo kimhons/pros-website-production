@@ -129,6 +129,108 @@ class FieldMappingEngine {
   }
 
   /**
+   * Get list of rules that would be applied to a job
+   */
+  async getAppliedRules(job: any): Promise<{
+    field: string;
+    ruleName: string;
+    pattern: string;
+    replacement: string;
+  }[]> {
+    await this.loadRules();
+    const appliedRules: {
+      field: string;
+      ruleName: string;
+      pattern: string;
+      replacement: string;
+    }[] = [];
+
+    // Check title rules
+    if (job.title) {
+      const titleRules = this.rules.filter(r => r.ruleType === "title" && r.isActive);
+      for (const rule of titleRules) {
+        if (this.ruleMatches(job.title, rule.pattern)) {
+          appliedRules.push({
+            field: "title",
+            ruleName: rule.name,
+            pattern: rule.pattern,
+            replacement: rule.replacement,
+          });
+        }
+      }
+    }
+
+    // Check department rules
+    if (job.department) {
+      const deptRules = this.rules.filter(r => r.ruleType === "department" && r.isActive);
+      for (const rule of deptRules) {
+        if (this.ruleMatches(job.department, rule.pattern)) {
+          appliedRules.push({
+            field: "department",
+            ruleName: rule.name,
+            pattern: rule.pattern,
+            replacement: rule.replacement,
+          });
+        }
+      }
+    }
+
+    // Check location rules
+    if (job.location) {
+      const locRules = this.rules.filter(r => r.ruleType === "location" && r.isActive);
+      for (const rule of locRules) {
+        if (this.ruleMatches(job.location, rule.pattern)) {
+          appliedRules.push({
+            field: "location",
+            ruleName: rule.name,
+            pattern: rule.pattern,
+            replacement: rule.replacement,
+          });
+        }
+      }
+    }
+
+    // Check clearance rules
+    if (job.clearanceRequired) {
+      const clearRules = this.rules.filter(r => r.ruleType === "clearance" && r.isActive);
+      for (const rule of clearRules) {
+        if (this.ruleMatches(job.clearanceRequired, rule.pattern)) {
+          appliedRules.push({
+            field: "clearanceRequired",
+            ruleName: rule.name,
+            pattern: rule.pattern,
+            replacement: rule.replacement,
+          });
+        }
+      }
+    }
+
+    return appliedRules;
+  }
+
+  /**
+   * Check if a value matches a rule pattern
+   */
+  private ruleMatches(value: string, pattern: string): boolean {
+    try {
+      if (pattern.startsWith("/") && pattern.endsWith("/")) {
+        const match = pattern.match(/^\/(.+)\/([gimuy]*)$/);
+        if (match) {
+          const regexPattern = match[1];
+          const flags = match[2];
+          const regex = new RegExp(regexPattern, flags);
+          return regex.test(value);
+        }
+      } else {
+        return value.toLowerCase() === pattern.toLowerCase();
+      }
+      return false;
+    } catch (error) {
+      return false;
+    }
+  }
+
+  /**
    * Clear rules cache (force reload on next use)
    */
   clearCache() {
